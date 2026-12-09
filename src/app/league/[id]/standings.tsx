@@ -39,7 +39,7 @@ export default function StandingsScreen() {
   const pending = l && l.round.status === 'voting' ? l.round : undefined;
 
   return (
-    <Screen header={header} refreshing={standings.isRefetching} onRefresh={standings.refetch}>
+    <Screen header={header} onRefresh={standings.refetch}>
       <View style={styles.hero}>
         <Icon name="trophy" size={72} />
       </View>

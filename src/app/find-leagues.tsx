@@ -26,7 +26,7 @@ export default function FindLeaguesScreen() {
   const open = useOpenLeagues({ q: q || undefined, duration: filter === 'all' ? undefined : filter });
 
   return (
-    <Screen header={<ScreenHeader title="Find a league" />} refreshing={open.isRefetching} onRefresh={open.refetch}>
+    <Screen header={<ScreenHeader title="Find a league" />} onRefresh={open.refetch}>
       <View nativeID="league-search" style={styles.search}>
         <Icon name="search" size={20} />
         <TextInput

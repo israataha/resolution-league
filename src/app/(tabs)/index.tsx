@@ -15,10 +15,7 @@ export default function HomeScreen() {
   const desktop = useDesktop();
   const mine = useMyLeagues();
   const open = useOpenLeagues({});
-  const refresh = () => {
-    mine.refetch();
-    open.refetch();
-  };
+  const refresh = () => Promise.all([mine.refetch(), open.refetch()]);
 
   return (
     <Screen
@@ -33,7 +30,6 @@ export default function HomeScreen() {
           <IconButton icon="search" label="Find leagues" onPress={() => router.push('/find-leagues')} />
         </View>
       }
-      refreshing={mine.isRefetching}
       onRefresh={refresh}>
       <View style={styles.sectionRow}><Heading accessibilityRole="header">My leagues</Heading>
         <Button title="Start a league" variant="secondary" icon="plus" onPress={() => router.push('/start-league')} />
