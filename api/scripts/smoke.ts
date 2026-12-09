@@ -140,6 +140,30 @@ expect('regular account cannot create an open league', (await call('POST', '/lea
 expect('new private league excluded from discovery', !(await getAs(israa, '/leagues/open')).some((l: any) => l.id === joinedId));
 expect('private league rejects direct join', (await call('POST', `/leagues/${joinedId}/join`, undefined, israa)).status === 403);
 expect('a second demo account joins with the generated invite', (await call('POST', `/invites/${createdCode}/join`, undefined, israa)).json.leagueId === joinedId);
+for (const period of ['monthly', 'annual']) {
+  await call('POST', '/me/goals', { leagueId: joinedId, period, text: period + ' goal' }, brittany);
+}
+expect('monthly league returns the monthly member goal even alongside an annual goal',
+  (await getAs(brittany, `/leagues/${joinedId}`)).me.leagueGoal?.text === 'monthly goal');
+expect('member cannot rename the league', (await call('PATCH', `/leagues/${joinedId}`, { name: 'Unauthorized' }, israa)).status === 403);
+expect('blank and overlong league names are rejected', (await call('PATCH', `/leagues/${joinedId}`, { name: '  ' }, brittany)).status === 400
+  && (await call('PATCH', `/leagues/${joinedId}`, { name: 'x'.repeat(81) }, brittany)).status === 400);
+expect('80 emoji graphemes are accepted', (await call('PATCH', `/leagues/${joinedId}`, { name: '🐈'.repeat(80) }, brittany)).status === 204);
+expect('oversized UTF-8 name is rejected', (await call('PATCH', `/leagues/${joinedId}`, { name: '👨‍👩‍👧‍👦'.repeat(40) }, brittany)).status === 400);
+expect('admin can rename the league', (await call('PATCH', `/leagues/${joinedId}`, { name: '  New book club  ' }, brittany)).status === 204);
+expect('new name reaches details, member Home and invite preview', (await getAs(brittany, `/leagues/${joinedId}`)).name === 'New book club'
+  && (await getAs(israa, '/leagues')).some((l: any) => l.id === joinedId && l.name === 'New book club')
+  && (await getAs(israa, `/invites/${createdCode}`)).league.name === 'New book club');
+expect('anonymous league deletion is rejected', (await call('DELETE', `/leagues/${joinedId}`, undefined, {})).status === 401);
+expect('member cannot delete the league', (await call('DELETE', `/leagues/${joinedId}`, undefined, israa)).status === 403);
+expect('rejected deletion preserves the league', (await getAs(brittany, `/leagues/${joinedId}`)).id === joinedId);
+const removed = await call('DELETE', `/leagues/${joinedId}`, undefined, brittany);
+expect('admin deletes disposable league with an empty 204', removed.status === 204 && removed.json === null);
+expect('admin can retry deletion', (await call('DELETE', `/leagues/${joinedId}`, undefined, brittany)).status === 204);
+expect('unknown league returns 404', (await call('DELETE', '/leagues/unknown-delete-test', undefined, brittany)).status === 404);
+expect('deleted league disappears for its members', !(await getAs(israa, '/leagues')).some((l: any) => l.id === joinedId));
+expect('deleted league and invite are unavailable', (await call('GET', `/leagues/${joinedId}`, undefined, brittany)).status === 404
+  && (await call('GET', `/invites/${createdCode}`, undefined, {})).status === 404);
 const { themeId: _themeId, ...ownGoal } = createLeague;
 const own = await call('POST', '/leagues', { ...ownGoal, mode: 'ownGoals', icon: 'habit' }, carter);
 expect('own-goal creation preserves independent icon', own.status === 201 && (await getAs(carter, `/leagues/${own.json.id}`)).icon === 'habit');

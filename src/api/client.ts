@@ -80,6 +80,8 @@ export const api = {
     request<C.ListOpenLeaguesResponse>('GET', `/leagues/open${q(p)}`),
   league: (id: string) => request<C.LeagueDetail>('GET', `/leagues/${id}`),
   join: (id: string) => request<C.JoinResponse>('POST', `/leagues/${id}/join`),
+  renameLeague: (id: string, name: string) => request<void>('PATCH', `/leagues/${encodeURIComponent(id)}`, { name }),
+  deleteLeague: (id: string) => request<void>('DELETE', `/leagues/${encodeURIComponent(id)}`),
   createLeague: (b: C.CreateLeagueRequest) => request<C.CreateLeagueResponse>('POST', '/leagues', b),
   themes: () => request<C.ListThemesResponse>('GET', '/themes'),
 

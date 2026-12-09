@@ -11,6 +11,7 @@ async function json(path: string, headers = alice.headers, body?: unknown, metho
   const r = await t.app.request(path, { method, headers, ...(body === undefined ? {} : { body: JSON.stringify(body) }) });
   return { status: r.status, body: await r.json() as any };
 }
+const creator = await t.signIn('did:plc:durationadmin'), participant = await t.signIn('did:plc:durationmember');
 // A member's league goal follows the league duration. Every shorter goal
 // belongs to that same member and links to the immediately longer period.
 for (const [duration, periods] of Object.entries({
@@ -18,15 +19,15 @@ for (const [duration, periods] of Object.entries({
   quarter: ['quarterly', 'monthly', 'weekly'],
   annual: ['annual', 'quarterly', 'monthly', 'weekly'],
 })) {
-  const created = await json('/leagues', alice.headers, {
+  const created = await json('/leagues', creator.headers, {
     name: `New Year ${duration}`, description: '', duration,
     startsAt: '2027-01-04T00:00:00.000Z', mode: 'ownGoals', visibility: 'inviteOnly',
   });
   assert.equal(created.status, 201);
   const id = created.body.id;
   const invite = new URL(created.body.inviteUrl).pathname.split('/').pop();
-  assert.equal((await json(`/invites/${invite}/join`, bob.headers, {})).status, 200);
-  for (const member of [alice, bob]) {
+  assert.equal((await json(`/invites/${invite}/join`, participant.headers, {})).status, 200);
+  for (const member of [creator, participant]) {
     let parentId: string | undefined;
     let rootId: string | undefined;
     for (const period of periods) {

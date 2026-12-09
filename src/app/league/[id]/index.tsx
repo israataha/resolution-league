@@ -53,6 +53,7 @@ export default function LeagueScreen() {
       {l.isAdmin ? (
         <Button title="Give an award" icon="medal" variant="secondary" onPress={() => router.push(`/league/${l.id}/give-award`)} />
       ) : null}
+      {l.isAdmin && <Button title="League settings" variant="secondary" onPress={() => router.push(`/league/${l.id}/settings`)} />}
   </>;
   const progress = leagueProgress(l.round);
   const kind = l.theme ? `${l.theme.name} theme` : 'Own goals';

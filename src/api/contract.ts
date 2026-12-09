@@ -169,7 +169,7 @@ export interface LeagueDetail {
   isAdmin: boolean;
   round: RoundInfo;
   me: {
-    leagueGoal?: Goal; // annual-level goal for this league (or the shared theme goal)
+    leagueGoal?: Goal; // member's goal matching this league's duration
     weeklyGoal?: Goal;
     cta: Cta;
   };

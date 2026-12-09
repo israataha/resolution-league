@@ -147,3 +147,15 @@ export async function joinLeague(db: Db, o: JoinOptions): Promise<void> {
 /** Recompute member_count from league_members (repair tool). */
 export const recountMembers = (db: Db, leagueId: string) =>
   run(db, `UPDATE leagues SET member_count = (SELECT COUNT(*) FROM league_members WHERE league_id = ?1) WHERE id = ?1`, leagueId);
+
+/** After the authority deletes the Space, remove the app index and complete the receipt atomically. */
+export async function finishLeagueDeletion(db: Db, leagueId: string, did: string) {
+  await db.batch([
+    ...['goals_index', 'checkins_index', 'awards_index'].map(table =>
+      stmt(db, `DELETE FROM ${table} WHERE league_id = ? AND EXISTS (
+        SELECT 1 FROM league_deletions WHERE league_id = ? AND admin_did = ?
+      )`, leagueId, leagueId, did)),
+    stmt(db, 'DELETE FROM leagues WHERE id = ? AND admin_did = ?', leagueId, did),
+    stmt(db, 'UPDATE league_deletions SET completed = 1 WHERE league_id = ? AND admin_did = ?', leagueId, did),
+  ]);
+}

@@ -27,7 +27,7 @@ export default function FindLeaguesScreen() {
 
   return (
     <Screen header={<ScreenHeader title="Find a league" />} refreshing={open.isRefetching} onRefresh={open.refetch}>
-      <View style={styles.search}>
+      <View nativeID="league-search" style={styles.search}>
         <Icon name="search" size={20} />
         <TextInput
           value={text}

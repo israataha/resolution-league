@@ -77,3 +77,6 @@
 .rl-demo-accounts summary {cursor:pointer}
 .rl-demo-accounts>div{display:flex;gap:6px;flex-wrap:wrap;margin:8px 0}
 .rl-demo-accounts button{font-size:13px;margin:0;background:#fff9f3;color:#2b2633;border:1px solid #e9e3da;padding:5px 10px}
+
+#league-search:focus-within { outline: 2px solid #416889; outline-offset: 2px; }
+#league-search input:focus { outline: none; }

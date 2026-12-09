@@ -107,13 +107,69 @@ export function leaguesRoutes(deps: AppDeps) {
     const invite = await D.createInvite(deps.db, { leagueId: created.id, createdBy: did, now: iso(deps) });
     return c.json<C.CreateLeagueResponse>({ id: created.id, inviteUrl: inviteUrl(invite.code) }, 201);
   });
+  // Serialize administration across Worker isolates, including retries after partial deletion.
+  app.use('/leagues/:id', async (c, next) => {
+    if (c.req.method !== 'PATCH' && c.req.method !== 'DELETE') return next();
+    const id = c.req.param('id')!;
+    const active = await D.getLeague(deps.db, id);
+    if (active) admin(active, c.get('did'));
+    else {
+      const receipt = await D.first<{ admin_did: string }>(deps.db, 'SELECT admin_did FROM league_deletions WHERE league_id = ?', id);
+      if (!receipt || receipt.admin_did !== c.get('did')) fail(404, 'not_found', 'League not found.');
+    }
+    return withMutationLock(deps.db, JSON.stringify(['league-admin', id]), deps.now(), next);
+  });
+  app.patch('/leagues/:id', async c => {
+    const id = c.req.param('id'), did = c.get('did');
+    const active = await league(deps, id);
+    admin(active, did);
+    if (await D.first(deps.db, 'SELECT 1 FROM league_deletions WHERE league_id = ?', id)) {
+      fail(409, 'conflict', 'League deletion is in progress.');
+    }
+    const fields = object(await c.req.json().catch(() => null));
+    if (Object.keys(fields).some(key => key !== 'name')) fail(400, 'invalid_request', 'Only the league name can be changed.');
+    const name = recordText(fields.name, 'name', leagueSchema.defs.main.record.properties.name);
+    if (active.uri !== S.spaceRef(did, id)) throw new Error('League Space does not match its authority.');
+    const pds = await deps.atproto.restore(did);
+    const target = { space: active.uri, repo: did, collection: S.COLLECTIONS.league, rkey: S.SELF_RKEY };
+    const current = await S.getRecord(pds, target);
+    if (current.value.name !== name) {
+      // Re-read after an uncertain PDS response. A retry can finish the index write alone.
+      try { await S.putRecord(pds, { ...target, record: { ...current.value, name } }); }
+      catch (error) {
+        if ((await S.getRecord(pds, target)).value.name !== name) throw error;
+      }
+    }
+    await D.run(deps.db, 'UPDATE leagues SET name = ? WHERE id = ? AND admin_did = ?', name, id, did);
+    return c.body(null, 204);
+  });
+  app.delete('/leagues/:id', async c => {
+    const id = c.req.param('id'), did = c.get('did');
+    const active = await D.getLeague(deps.db, id);
+    if (active) {
+      admin(active, did);
+      if (active.uri !== S.spaceRef(did, id)) throw new Error('League Space does not match its authority.');
+      await D.run(deps.db, `INSERT OR IGNORE INTO league_deletions (league_id, admin_did, space_uri)
+        SELECT id, admin_did, uri FROM leagues WHERE id = ? AND admin_did = ?`, id, did);
+    }
+    const deletion = await D.first<{ admin_did: string; space_uri: string; completed: number }>(deps.db,
+      'SELECT admin_did, space_uri, completed FROM league_deletions WHERE league_id = ?', id);
+    if (!deletion || deletion.admin_did !== did) fail(404, 'not_found', 'League not found.');
+    if (!deletion.completed) {
+      const pds = await deps.atproto.restore(did);
+      try { await S.deleteSpace(pds, deletion.space_uri); }
+      catch (error) { if (!(error instanceof S.SpaceNotFoundError)) throw error; }
+      await D.finishLeagueDeletion(deps.db, id, did);
+    }
+    return c.body(null, 204);
+  });
   app.get('/leagues/:id', async c => {
     const did = c.get('did'), l = await memberLeague(deps, c.req.param('id'), did);
     const next = await action(deps, l, did), members = await D.listMembers(deps.db, l.id);
     const profiles = await cachedActors(deps, members.map(m => m.did));
     const goals = await D.listLeagueCurrentGoals(deps.db, l.id, 'weekly');
     const submitted = new Set(await D.submittedDids(deps.db, l.id, next.round.n));
-    const weeklyGoal = await D.getCurrentGoal(deps.db, did, l.id, 'weekly'), leagueGoal = await D.getCurrentGoal(deps.db, did, l.id, 'annual');
+    const weeklyGoal = await D.getCurrentGoal(deps.db, did, l.id, 'weekly'), leagueGoal = await D.getCurrentGoal(deps.db, did, l.id, ({ month: 'monthly', quarter: 'quarterly', annual: 'annual' } as const)[l.duration]);
     return c.json<C.LeagueDetail>({ ...D.toLeagueBase(l), uri: l.uri, description: l.description, visibility: l.visibility,
       startsAt: l.starts_at, endsAt: l.ends_at, admin: await actor(deps, l.admin_did), isAdmin: l.admin_did === did,
       round: next.round, me: { cta: next.cta, ...(weeklyGoal ? { weeklyGoal } : {}), ...(leagueGoal ? { leagueGoal } : {}) },

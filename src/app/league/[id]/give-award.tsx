@@ -13,6 +13,24 @@ const ideas = [
   { title: 'Teammate cheerleader', description: 'Made time to celebrate someone else’s progress.' },
   { title: 'Creative problem solver', description: 'Found a new way to keep going when plans changed.' },
   { title: 'Small wins champion', description: 'Showed how small steps add up over time.' },
+  { title: 'Most likely to ghost', description: 'We have reason to believe you were here. The check-in log remains inconclusive.' },
+  { title: 'Deadline photo finish', description: 'Slid a check-in under the door with seconds to spare.' },
+  { title: 'Comeback of the season', description: 'Came back after a missed week and gave everyone else permission to do the same.' },
+  { title: 'Best supporting screenshot', description: 'Brought exactly the right picture to prove the point.' },
+  { title: 'Captain Consistent', description: 'Kept showing up, even on the weeks nobody felt like it.' },
+  { title: 'Side quest specialist', description: 'Took a detour and came back with a story worth the trip.' },
+  { title: 'Most honest check-in', description: 'Told us how the week really went and made it easier to tell the truth about ours.' },
+  { title: 'The plot thickens', description: 'Left the league waiting for the next installment of a weekly update.' },
+  { title: 'Best use of a lunch break', description: 'Found time for a goal somewhere between the sandwich and the next meeting.' },
+  { title: 'Keeper of receipts', description: 'Had the link, the photo, and probably a backup copy.' },
+  { title: 'The early bird', description: 'Had a check-in on the board before the rest of us found our coffee.' },
+  { title: 'Best Plan B', description: 'When the original plan fell apart, made a smaller one that actually worked.' },
+  { title: 'Hype squad of one', description: 'Somehow brought an entire cheering section to a league of friends.' },
+  { title: 'Personal best', description: 'Did something this month that past-you would have found hard to believe.' },
+  { title: 'Most improved', description: 'Look back at week one. Look at you now.' },
+  { title: 'The running joke', description: 'Started the joke that kept turning up in everyone’s check-ins.' },
+  { title: 'Photo of the season', description: 'Posted the one photo everyone still talks about.' },
+  { title: 'Champion of trying again', description: 'Made another attempt after a wobble and took the rest of us along.' },
 ];
 
 export default function GiveAwardScreen() {
@@ -22,6 +40,7 @@ export default function GiveAwardScreen() {
   const [recipient, setRecipient] = useState('');
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
+  const [showAllIdeas, setShowAllIdeas] = useState(false);
   const submitting = useRef(false);
   const header = <ScreenHeader title="Give an award" subtitle={league.data?.name} />;
 
@@ -71,13 +90,14 @@ export default function GiveAwardScreen() {
       </View>
       <Label>Start with an idea (optional)</Label>
       <View style={styles.choices}>
-        {ideas.map(idea => (
+        {(showAllIdeas ? ideas : ideas.slice(0, 4)).map(idea => (
           <Button key={idea.title} variant="secondary" title={idea.title} disabled={award.isPending} onPress={() => {
             setTitle(idea.title);
             setDescription(idea.description);
           }} />
         ))}
       </View>
+      <Button title={showAllIdeas ? 'Show fewer ideas' : `Show ${ideas.length - 4} more ideas`} variant="secondary" onPress={() => setShowAllIdeas(!showAllIdeas)} />
       <Label>Award title</Label>
       <TextInput accessibilityLabel="Award title" placeholder="Name the award" value={title} onChangeText={setTitle} editable={!award.isPending} style={inputStyle} />
       <Label>Description (optional)</Label>

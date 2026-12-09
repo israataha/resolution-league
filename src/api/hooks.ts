@@ -36,6 +36,18 @@ function useWrite<A, R>(fn: (a: A) => Promise<R>) {
 }
 
 export const useThemes = (enabled: boolean) => useQuery({ queryKey: ['themes'], queryFn: api.themes, enabled });
+export const useRenameLeague = () => useWrite(({ id, name }: { id: string; name: string }) => api.renameLeague(id, name));
+
+export function useDeleteLeague() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: api.deleteLeague,
+    onSuccess: (_, id) => {
+      qc.removeQueries({ queryKey: ['league', id] });
+      void qc.invalidateQueries();
+    },
+  });
+}
 export const useCreateLeague = () => useWrite(api.createLeague);
 export const useJoin = () => useWrite((id: string) => api.join(id));
 export const useJoinByInvite = () => useWrite((code: string) => api.joinByInvite(code));

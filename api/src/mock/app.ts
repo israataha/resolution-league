@@ -1,3 +1,4 @@
+import { validLeagueName } from '../league-name';
 import { OFFICIAL_LEAGUE_CREATOR_DID } from '../league-policy';
 // Mock implementation of every route in src/contract.ts, backed by src/mock/data.ts.
 // Swap these handlers for Spaces-backed ones one route at a time.
@@ -270,14 +271,47 @@ app.post('/leagues', async (c) => {
   return c.json<C.CreateLeagueResponse>({ id, inviteUrl: `https://resolutionleague.com/i/${code}` }, 201);
 });
 
+app.patch('/leagues/:id', async (c) => {
+  const r = memberLeague(c);
+  if (r.error) return r.error;
+  const { l, me } = r;
+  if (l.admin !== me) return err(c, 403, 'forbidden', 'Only the league admin can rename this league');
+  const body = await c.req.json().catch(() => null);
+  const name = typeof body?.name === 'string' ? body.name.trim() : '';
+  if (!validLeagueName(name)) return err(c, 400, 'invalid_request', 'Enter a league name of 1 to 80 characters.');
+  l.name = name;
+  return c.body(null, 204);
+});
+
+const deletedLeagueAdmins = new Map<string, string>();
+
+app.delete('/leagues/:id', (c) => {
+  if (deletedLeagueAdmins.get(c.req.param('id')) === viewer(c)) return c.body(null, 204);
+  const r = memberLeague(c);
+  if (r.error) return r.error;
+  const { l, me } = r;
+  if (l.admin !== me) return err(c, 403, 'forbidden', 'Only the league admin can delete this league');
+  for (const rows of [D.goals, D.checkins, D.ballots, D.invites, D.awards]) {
+    for (let i = rows.length - 1; i >= 0; i--) {
+      if (rows[i].leagueId === l.id) rows.splice(i, 1);
+    }
+  }
+  for (const key of D.schedules.keys()) {
+    if (key.startsWith(`${l.id}:`)) D.schedules.delete(key);
+  }
+  deletedLeagueAdmins.set(l.id, me);
+  D.leagues.splice(D.leagues.indexOf(l), 1);
+  return c.body(null, 204);
+});
+
 app.get('/leagues/:id', (c) => {
   const me = viewer(c)!;
   const l = leagueById(c.req.param('id'));
   if (!l) return err(c, 404, 'not_found', 'No such league');
   if (!l.members.includes(me)) return err(c, 403, 'forbidden', 'Not a member');
   const cur = D.currentRoundN(l);
-  const leagueGoal =
-    currentGoal(me, l.id, 'annual') ?? currentGoal(me, l.id, 'quarterly') ?? currentGoal(me, l.id, 'monthly');
+  const period = { month: 'monthly', quarter: 'quarterly', annual: 'annual' } as const;
+  const leagueGoal = currentGoal(me, l.id, period[l.duration]);
   const weekly = currentGoal(me, l.id, 'weekly');
   const submittedBy = new Set(roundCheckins(l.id, cur).map((x) => x.author));
   const body: C.LeagueDetail = {

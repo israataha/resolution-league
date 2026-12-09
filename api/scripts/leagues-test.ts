@@ -220,3 +220,87 @@ assert.equal(concurrentOperations.filter(c => c.method.endsWith('putMembers')).l
 assert.equal(concurrentOperations.filter(c => c.method.endsWith('removeMembers')).length, 0);
 assert.ok(await D.getMember(originalDb, recoveryCreated.id, 'did:plc:concurrent'));
 console.log('concurrent joins OK: one grant and one authoritative member');
+
+// Use a disposable league and a missing response from its PDS. All unrelated leagues survive.
+t.clock.now = Date.parse('2027-01-05T12:00:00Z');
+const disposable = await json<C.CreateLeagueResponse>(await call('POST', '/leagues', alice, request));
+const path = '/leagues/' + disposable.id;
+const invite = '/invites/' + disposable.inviteUrl.split('/').at(-1);
+assert.equal((await call('POST', path + '/join', bob)).status, 200);
+assert.equal((await app.request(path, { method: 'DELETE' })).status, 401);
+assert.equal((await call('DELETE', path, bob)).status, 403);
+assert.equal((await call('GET', path)).status, 200);
+await D.run(t.deps.db, "INSERT INTO goals_index (id, uri, owner_did, league_id, period, text, starts_at, created_at) VALUES ('del-goal','goal-uri','owner',?,'weekly','a','now','now'),('keep-private','private-uri','owner',NULL,'monthly','a','now','now')", disposable.id);
+await D.run(t.deps.db, "INSERT INTO checkins_index (id, uri, author_did, league_id, period, round, goal_id, text, created_at) VALUES ('del-entry','entry-uri','owner',?,'weekly',1,'del-goal','a','now'),('keep-entry','private-entry','owner',NULL,'monthly',NULL,'keep-private','a','now')", disposable.id);
+await D.run(t.deps.db, "INSERT INTO awards_index (id, uri, league_id, subject_did, title, awarded_at) VALUES ('del-award','award-uri',?,'owner','a','now')", disposable.id);
+assert.equal((await call('DELETE', path, eve)).status, 403);
+const restoreDeletion = t.deps.atproto.restore;
+t.deps.atproto.restore = async did => {
+  const session = await restoreDeletion(did);
+  return { fetch: (url, init) => url.endsWith('.deleteSpace')
+    ? Promise.resolve(Response.json({ error: 'TemporarilyUnavailable' }, { status: 503 }))
+    : session.fetch(url, init) };
+};
+assert.equal((await call('DELETE', path)).status, 500);
+assert.equal((await call('GET', path)).status, 200, 'Admin can retry from the league after a failed Space deletion.');
+assert.equal((await D.first<{ completed: number }>(t.deps.db, 'SELECT completed FROM league_deletions WHERE league_id = ?', disposable.id))?.completed, 0);
+t.deps.atproto.restore = restoreDeletion;
+assert.equal((await call('DELETE', path)).status, 204);
+assert.equal((await call('GET', path)).status, 404);
+assert.equal((await app.request(invite)).status, 404);
+assert.equal((await call('GET', '/leagues/open', eve)).status, 200);
+assert.ok(!(await json<C.ListMyLeaguesResponse>(await call('GET', '/leagues', bob))).some(l => l.id === disposable.id));
+assert.equal((await call('DELETE', path, bob)).status, 404);
+
+assert.equal((await call('DELETE', path)).status, 204);
+assert.equal((await call('DELETE', '/leagues/nonexistent')).status, 404);
+assert.ok(pds.calls.some(c => c.method.endsWith('.deleteSpace') && c.did === OFFICIAL_LEAGUE_CREATOR_DID && c.body.space.endsWith('/' + disposable.id)));
+await assert.rejects(D.run(t.deps.db, 'INSERT INTO awards_index (id, uri, league_id, subject_did, title, awarded_at) VALUES (?,?,?,?,?,?)', 'late', 'at://late', disposable.id, 'did:plc:bob', 'Late award', '2027-01-01'), /FOREIGN KEY/);
+console.log('admin deletion, PDS retry, access revocation, concurrent index guard and idempotency OK');
+
+for (const table of ['goals_index','checkins_index','awards_index','invites','league_members','ballots','round_schedules']) {
+  assert.equal((await D.first<{ n: number }>(t.deps.db, `SELECT count(*) AS n FROM ${table} WHERE league_id = ?`, disposable.id))?.n, 0);
+}
+assert.ok(await D.first(t.deps.db, "SELECT id FROM goals_index WHERE id='keep-private'"));
+assert.ok(await D.first(t.deps.db, "SELECT id FROM checkins_index WHERE id='keep-entry'"));
+assert.ok(await D.getLeague(t.deps.db, id));
+
+// Change the authority's existing record in place, then compare the public invite and member view.
+const renamed = await json<C.CreateLeagueResponse>(await call('POST', '/leagues', alice, request));
+const renamePath = '/leagues/' + renamed.id;
+assert.equal((await call('POST', renamePath + '/join', bob)).status, 200);
+assert.equal((await call('PATCH', renamePath, bob, { name: 'No' })).status, 403);
+assert.equal((await app.request(renamePath, { method: 'PATCH' })).status, 401);
+for (const body of [{ name: '  ' }, { name: 'x'.repeat(81) }, { name: 'Valid', visibility: 'open' }]) {
+  assert.equal((await call('PATCH', renamePath, alice, body)).status, 400);
+}
+const leagueRecord = [...pds.records.values()].find(r => r.uri.includes('/' + renamed.id + '/') && r.value.$type === 'com.resolutionleague.leagueInfo')!;
+assert.ok(leagueRecord);
+const original = { ...leagueRecord.value };
+let uncertain = true;
+let startedRename!: () => void, resumeRename!: () => void;
+const waiting = new Promise<void>(resolve => { startedRename = resolve; });
+const resume = new Promise<void>(resolve => { resumeRename = resolve; });
+t.deps.atproto.restore = async did => {
+  const session = await restoreDeletion(did);
+  return { fetch: async (url, init) => {
+    const result = await session.fetch(url, init);
+    if (uncertain && url.endsWith('.putRecord')) {
+      uncertain = false; startedRename(); await resume;
+      throw new Error('lost acknowledgment');
+    }
+    return result;
+  } };
+};
+const rename = call('PATCH', renamePath, alice, { name: '  Updated League  ' });
+await waiting;
+assert.equal((await call('DELETE', renamePath)).status, 409);
+assert.equal((await call('PATCH', renamePath, alice, { name: 'Overlap' })).status, 409);
+resumeRename();
+assert.equal((await rename).status, 204);
+t.deps.atproto.restore = restoreDeletion;
+assert.equal((await call('PATCH', renamePath, alice, { name: 'Updated League' })).status, 204);
+assert.deepEqual(pds.records.get(leagueRecord.uri)?.value, { ...original, name: 'Updated League' });
+assert.equal((await json<C.LeagueDetail>(await call('GET', renamePath, bob))).name, 'Updated League');
+assert.equal((await json<C.InvitePreview>(await app.request('/invites/' + renamed.inviteUrl.split('/').at(-1)))).league.name, 'Updated League');
+console.log('admin rename OK: validated name, same record and invite, concurrent deletion blocked, lost response recovered');
