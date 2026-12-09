@@ -2,5 +2,15 @@
   "name": "resolution-league-api",
   "main": "src/index.ts",
   "compatibility_date": "2026-12-01",
-  "compatibility_flags": ["nodejs_compat"]
+  // nodejs_compat: the atproto OAuth libraries use node: crypto helpers.
+  // fetch_redirect_error: the OAuth resolvers fetch with `redirect: "error"`.
+  "compatibility_flags": ["nodejs_compat", "fetch_redirect_error"],
+  "vars": {
+    // "mock": any bearer token signs in as the sample user. "atproto": real sign-in (see README).
+    "AUTH_MODE": "mock",
+    // Set to the final https origin before a real deploy. It is the OAuth client's identity.
+    "APP_ORIGIN": "http://127.0.0.1:8787"
+  },
+  "durable_objects": { "bindings": [{ "name": "OAUTH_STATE", "class_name": "OAuthState" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["OAuthState"] }]
 }

@@ -1,6 +1,6 @@
-import { createSafeFetch } from '@atproto-labs/fetch-node';
-import type { JoseKey } from '@atproto/jwk-jose';
-import { NodeOAuthClient } from '@atproto/oauth-client-node';
+import { createHandleResolver } from '@atproto-labs/handle-resolver';
+import { JoseKey } from '@atproto/jwk-jose';
+import { OAuthClient } from '@atproto/oauth-client';
 import { isValidDid, isValidHandle } from '@atproto/syntax';
 import type { Actor } from '../contract';
 import { PERSONAL_SPACE_SCOPE, type PdsSession } from './spaces';
@@ -28,7 +28,28 @@ export interface AtprotoAuth {
  */
 export const SCOPE = ['atproto', PERSONAL_SPACE_SCOPE].join(' ');
 
-const oauthFetch = createSafeFetch({ allowImplicitRedirect: true, timeout: 12000, responseMaxSize: 64 * 1024 });
+/** Plain fetch with a 12 s timeout. Workers cannot reach private addresses, so no SSRF helper is needed here. */
+const oauthFetch: typeof fetch = (input, init) =>
+  fetch(input, { ...init, signal: init?.signal ? AbortSignal.any([init.signal, AbortSignal.timeout(12000)]) : AbortSignal.timeout(12000) });
+
+/** The OAuth client stores a DPoP key object; the stores hold its JWK (JSON) instead. */
+function toDpopKeyStore(store: { get(k: string): any; set(k: string, v: any): any; del(k: string): any }): any {
+  return {
+    async set(sub: string, { dpopKey, ...data }: any) {
+      if (!dpopKey.privateJwk) throw new Error('Private DPoP JWK is missing.');
+      await store.set(sub, { ...data, dpopJwk: dpopKey.privateJwk });
+    },
+    async get(sub: string) {
+      const saved = await store.get(sub);
+      if (!saved) return undefined;
+      const { dpopJwk, ...data } = saved;
+      return { ...data, dpopKey: await JoseKey.fromJWK(dpopJwk) };
+    },
+    del: (sub: string) => store.del(sub),
+  };
+}
+
+const sha = (name: string) => ({ sha256: 'SHA-256', sha384: 'SHA-384', sha512: 'SHA-512' })[name] ?? name;
 
 export function createAtproto(
   origin: string,
@@ -55,21 +76,30 @@ export function createAtproto(
   const state = stores<any>('pds-state', 10 * 60_000);
   const sessions = stores<any>('pds-sessions', 100 * 86400_000);
   const locks = new Map<string, Promise<unknown>>();
-  const oauth = new NodeOAuthClient({
+  const oauth = new OAuthClient({
     clientMetadata,
     ...(key && { keyset: [key] }),
     fetch: oauthFetch,
-    stateStore: state,
-    sessionStore: sessions,
-    // One refresh at a time per session (this process is the only writer).
-    async requestLock(name, fn) {
-      const next = (locks.get(name) ?? Promise.resolve()).catch(() => {}).then(fn);
-      locks.set(name, next);
-      try {
-        return await next;
-      } finally {
-        if (locks.get(name) === next) locks.delete(name);
-      }
+    responseMode: 'query',
+    // Resolves handles through the public AppView. Swap for DNS-over-HTTPS + well-known if we stop trusting it.
+    handleResolver: createHandleResolver({ handleResolver: 'https://public.api.bsky.app', fetch: oauthFetch }),
+    stateStore: toDpopKeyStore(state),
+    sessionStore: toDpopKeyStore(sessions),
+    runtimeImplementation: {
+      createKey: (algs: string[]) => JoseKey.generate(algs),
+      getRandomValues: (n: number) => crypto.getRandomValues(new Uint8Array(n)),
+      digest: async (bytes: Uint8Array, alg: { name: string }) => new Uint8Array(await crypto.subtle.digest(sha(alg.name), bytes as BufferSource)),
+      // One refresh at a time per session within this isolate.
+      // TODO: a Durable Object lock, so two isolates cannot refresh the same session at once (a double refresh can revoke it).
+      requestLock: async (name: string, fn: () => any) => {
+        const next = (locks.get(name) ?? Promise.resolve()).catch(() => {}).then(fn);
+        locks.set(name, next);
+        try {
+          return await next;
+        } finally {
+          if (locks.get(name) === next) locks.delete(name);
+        }
+      },
     },
   });
 

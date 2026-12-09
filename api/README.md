@@ -12,7 +12,7 @@ mock handler gets replaced with a real one backed by atproto Spaces.
 
 ```sh
 npm install
-npm run dev        # wrangler dev, serves http://localhost:8787
+npm run dev        # wrangler dev, serves http://localhost:8787 (mock mode)
 npm run smoke      # every route, no server needed
 npm run typecheck
 npm run deploy     # deploys the mock to your Cloudflare account
@@ -43,31 +43,34 @@ Invite codes to try: `runclub-sam` (you are already in it), `sunrise-sam` (join 
 
 ## Real sign-in (build step 1)
 
-Sign-in and sessions are real; every other route is still the mock until its handler is replaced.
+Sign-in and sessions are real; every other route is still the mock until its handler is replaced. It all runs in the same Cloudflare Worker, switched by `AUTH_MODE`.
 
 ```sh
-npm run dev:node        # real API on http://127.0.0.1:8787 (set APP_ORIGIN to use another port)
-npm test                # smoke test + sign-in flow test (fake atproto client)
-npm run keygen          # prints a signing key (JWK) for the confidential OAuth client
+npm run dev         # AUTH_MODE=mock: any bearer token works (use this for building screens)
+npm run dev:real    # AUTH_MODE=atproto: real sign-in on http://127.0.0.1:8787
+npm test            # smoke test + sign-in flow test (fake atproto client)
+npm run keygen      # prints a signing key (JWK) for the confidential OAuth client
 ```
 
-- `src/auth/atproto.ts`: atproto OAuth client (`@atproto/oauth-client-node`, DPoP, PAR). Locally it is a public loopback client; with `ATPROTO_SIGNING_JWK` set it is a confidential client (`private_key_jwt`) and publishes its public key at `/oauth/jwks.json`.
-- `src/auth/routes.ts`: `POST /auth/login`, `GET /auth/callback`, `POST /auth/logout`, `GET /me`, `/oauth-client-metadata.json`, plus the `requireSession` middleware. In `dev:node` every route except sign-in, invite previews and health needs a **real** session token; the mock handlers then answer with the sample user's data. (`npm run dev` still runs the old any-token mock.)
+- `src/auth/atproto.ts`: atproto OAuth client built on the core `@atproto/oauth-client` (the Node wrapper does not run in Workers). DPoP and PAR are on. Locally it is a public loopback client; with `ATPROTO_SIGNING_JWK` set it is a confidential client (`private_key_jwt`) and publishes its public key at `/oauth/jwks.json`. Handles resolve through the public AppView.
+- `src/auth/routes.ts`: `POST /auth/login`, `GET /auth/callback`, `POST /auth/logout`, `GET /me`, `/oauth-client-metadata.json`, plus the `requireSession` middleware. In `atproto` mode every route except sign-in, invite previews and health needs a **real** session token; the mock handlers then answer with the sample user's data.
+- `src/do/oauth-state.ts`: a SQLite-backed Durable Object holding app sessions, pending sign-ins and the people's PDS OAuth sessions. Everything has an expiry; `take` reads and deletes in one step.
 - Sessions: the app gets an opaque token (30 days) after the OAuth callback. The person's PDS session is stored separately for 100 days and shared by their devices, so logging out of one device does not sign out the others.
 - `redirectUri` must be `resolutionleague://...`. `exp://` and `http://localhost` are accepted only when the API itself runs on `http://127.0.0.1`.
 - Scope is `atproto` plus the personal-Space scope (`PERSONAL_SPACE_SCOPE` in `src/auth/spaces.ts`). Add `repo:` and league-Space scopes in `src/auth/atproto.ts` as features land; people then sign in again.
-- **Private Space on first sign-in** (`src/auth/spaces.ts`), built from the published lexicons (`com.atproto.space.getSpace` / `createSpace`, `com.atproto.personalspace.policy`): space type `com.resolutionleague.personal`, key `self`, at `at:space/<did>/com.resolutionleague.personal/self`. It looks the Space up first and only creates it if the PDS says `SpaceNotFound`. If the person's PDS doesn't grant the scope it is skipped, and it never blocks sign-in (errors are logged).
-  - Verified: the code against a fake PDS (`npm run test:auth`), and that bsky.social accepts the scope in a sign-in request.
-  - **Not verified:** that a real PDS implements `createSpace` and grants the scope. Try it with a test account and watch the server log for `personal space setup failed`.
+- **Private Space on first sign-in** (`src/auth/spaces.ts`), built from the published lexicons (`com.atproto.space.getSpace` / `createSpace`, `com.atproto.personalspace.policy`): space type `com.resolutionleague.personal`, key `self`, at `at:space/<did>/com.resolutionleague.personal/self`. It looks the Space up and creates it only on `SpaceNotFound`. If the PDS refuses on scope it is skipped, and it never blocks sign-in (errors are logged). The PDS rewrites the scope it grants (drops default actions, resolves `self`), so never compare scope strings.
+- Known gap: the refresh lock is per isolate. Add a Durable Object lock so two isolates cannot refresh one session at once (a double refresh can revoke it).
+
+### Verified
+
+- Against `pds.crate.social` with the demo accounts: Space creation, a shared member Space where both accounts write to their own repos, and a full sign-in through the Worker (`wrangler dev`): login, consent, code exchange, `GET /me`, logout.
+- Not yet verified: reading other members' records (delegation token, space credential, signed reads), and anything on a deployed URL.
 
 ### Deploying (not done yet)
 
-`wrangler.container.jsonc` follows Tabhoard: a Worker routes to the Node app in a Cloudflare Container, and sessions live in a SQLite-backed Durable Object (`cloudflare/worker.ts`). `npm run dev` / `npm run deploy` still use the plain-Worker mock in `wrangler.jsonc`.
-
-1. Set `APP_ORIGIN` in `wrangler.container.jsonc` to the final https origin. It is the OAuth client's identity, so changing it signs everyone out.
-2. `npm run keygen | npx wrangler secret put ATPROTO_SIGNING_JWK -c wrangler.container.jsonc` (never paste the key anywhere else).
-3. Docker running, and a Cloudflare account with Containers enabled. `npx wrangler deploy --dry-run -c wrangler.container.jsonc` already builds cleanly.
-4. `npm run deploy:container`, then check `/health`, `/oauth-client-metadata.json` and `/oauth/jwks.json` on the final origin, and sign in with a test account.
+1. Set `APP_ORIGIN` in `wrangler.jsonc` to the final https origin, and `AUTH_MODE` to `atproto`. The origin is the OAuth client's identity, so changing it signs everyone out.
+2. `npm run keygen | npx wrangler secret put ATPROTO_SIGNING_JWK` (never paste the key anywhere else).
+3. `npm run deploy`, then check `/health`, `/oauth-client-metadata.json` and `/oauth/jwks.json`, and sign in with a demo account.
 
 ## Endpoints
 

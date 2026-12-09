@@ -5,29 +5,27 @@
   "scripts": {
     "dev": "wrangler dev",
     "deploy": "wrangler deploy",
-    "typecheck": "tsc -p . && tsc -p cloudflare",
+    "typecheck": "tsc -p .",
     "smoke": "tsx scripts/smoke.ts",
-    "dev:node": "APP_ORIGIN=${APP_ORIGIN:-http://127.0.0.1:8787} tsx src/server.ts",
     "keygen": "tsx scripts/generate-key.ts",
     "test:auth": "tsx scripts/auth-test.ts",
     "test": "npm run smoke && npm run test:auth",
-    "deploy:container": "wrangler deploy -c wrangler.container.jsonc"
+    "dev:real": "wrangler dev --var AUTH_MODE:atproto"
   },
   "keywords": [],
   "author": "",
   "license": "ISC",
   "dependencies": {
-    "@atproto-labs/fetch-node": "^0.6.0",
+    "@atproto-labs/handle-resolver": "^0.4.12",
     "@atproto/jwk-jose": "^0.2.5",
-    "@atproto/oauth-client-node": "^0.5.25",
+    "@atproto/oauth-client": "^0.10.2",
     "@atproto/syntax": "^0.8.0",
-    "@hono/node-server": "^2.1.11",
-    "hono": "^4.13.24",
-    "tsx": "^4.23.15"
+    "hono": "^4.13.24"
   },
   "devDependencies": {
     "@cloudflare/workers-types": "^5.20261208.1",
     "@types/node": "^26.6.11",
+    "tsx": "^4.23.15",
     "typescript": "^7.0.2",
     "wrangler": "^4.172.1"
   },
