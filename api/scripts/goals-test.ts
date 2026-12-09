@@ -11,6 +11,38 @@ async function json(path: string, headers = alice.headers, body?: unknown, metho
   const r = await t.app.request(path, { method, headers, ...(body === undefined ? {} : { body: JSON.stringify(body) }) });
   return { status: r.status, body: await r.json() as any };
 }
+// A member's league goal follows the league duration. Every shorter goal
+// belongs to that same member and links to the immediately longer period.
+for (const [duration, periods] of Object.entries({
+  month: ['monthly', 'weekly'],
+  quarter: ['quarterly', 'monthly', 'weekly'],
+  annual: ['annual', 'quarterly', 'monthly', 'weekly'],
+})) {
+  const created = await json('/leagues', alice.headers, {
+    name: `New Year ${duration}`, description: '', duration,
+    startsAt: '2027-01-04T00:00:00.000Z', mode: 'ownGoals', visibility: 'inviteOnly',
+  });
+  assert.equal(created.status, 201);
+  const id = created.body.id;
+  const invite = new URL(created.body.inviteUrl).pathname.split('/').pop();
+  assert.equal((await json(`/invites/${invite}/join`, bob.headers, {})).status, 200);
+  for (const member of [alice, bob]) {
+    let parentId: string | undefined;
+    let rootId: string | undefined;
+    for (const period of periods) {
+      const goal = await json('/me/goals', member.headers, {
+        period, text: `My ${period} reading goal`, private: false, leagueId: id, parentId,
+      });
+      assert.equal(goal.status, 201);
+      assert.equal(goal.body.parent?.id, parentId);
+      rootId ??= goal.body.id;
+      parentId = goal.body.id;
+    }
+    const detail = await json(`/leagues/${id}`, member.headers);
+    assert.equal(detail.body.me.leagueGoal?.id, rootId, `${duration} league goal should be ${periods[0]}`);
+    assert.equal(detail.body.me.weeklyGoal?.id, parentId);
+  }
+}
 const created = await json('/leagues', alice.headers, { name: 'Demo', description: '', duration: 'month', startsAt: '2027-01-04T00:00:00.000Z', mode: 'ownGoals', visibility: 'inviteOnly' });
 assert.equal(created.status, 201, JSON.stringify(created.body));
 const leagueId = created.body.id;

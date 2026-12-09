@@ -1,3 +1,4 @@
+import { openGoalPlan } from '@/components/LeagueGoalPlan';
 import { router } from 'expo-router';
 import { Alert, StyleSheet, View } from 'react-native';
 
@@ -74,7 +75,7 @@ export function OpenLeagueCard({
         label={`Join ${league.name}`}
         onPress={() =>
           join.mutate(league.id, {
-            onSuccess: (r) => router.push(`/league/${r.leagueId}`),
+            onSuccess: (r) => openGoalPlan(r.leagueId),
             onError: (e) => Alert.alert("Couldn't join", e.message),
           })
         }

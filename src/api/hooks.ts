@@ -22,8 +22,8 @@ export const useRound = (id: string, n: number) =>
 export const useStandings = (id: string) =>
   useQuery({ queryKey: ['league', id, 'standings'], queryFn: () => api.standings(id) });
 
-export const useMyGoals = (period: C.Period) =>
-  useQuery({ queryKey: ['goals', period], queryFn: () => api.myGoals(period), placeholderData: (prev) => prev });
+export const useMyGoals = (period: C.Period, enabled = true) =>
+  useQuery({ queryKey: ['goals', period], queryFn: () => api.myGoals(period), enabled, placeholderData: (prev) => prev });
 
 export const useProfile = (did: string | undefined) =>
   useQuery({ queryKey: ['profile', did], queryFn: () => api.profile(did!), enabled: !!did });

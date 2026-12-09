@@ -1,3 +1,4 @@
+import { openGoalPlan } from '@/components/LeagueGoalPlan';
 import { router, useLocalSearchParams } from 'expo-router';
 import { StyleSheet, View } from 'react-native';
 
@@ -35,7 +36,7 @@ export default function InviteScreen() {
   function accept() {
     if (alreadyMember) return openLeague();
     if (!actor) return router.push({ pathname: '/sign-in', params: { next: `/invite/${code}` } });
-    join.mutate(code, { onSuccess: r => router.replace(`/league/${r.leagueId}`) });
+    join.mutate(code, { onSuccess: r => openGoalPlan(r.leagueId, true) });
   }
 
   return (

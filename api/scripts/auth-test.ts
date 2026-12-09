@@ -51,6 +51,9 @@ const post = (path: string, body: unknown, headers = json) => app.request(path, 
 assert.equal((await post('/auth/login', { handle: 'a.test' })).status, 400, 'redirectUri required');
 assert.equal((await post('/auth/login', { handle: 'a.test', redirectUri: 'https://evil.example/cb' })).status, 400, 'foreign redirect rejected');
 assert.equal((await post('/auth/login', { handle: 'bad', redirectUri: 'resolutionleague://auth' })).status, 400, 'invalid handle');
+assert.equal(redirectAllowed('https://app.resolutionleague.com/auth', 'https://api.resolutionleague.com'), true);
+assert.equal(redirectAllowed('https://app.resolutionleague.com/auth/', 'https://api.resolutionleague.com'), false);
+assert.equal(redirectAllowed('https://app.resolutionleague.com/auth', 'https://api-staging.resolutionleague.com'), false);
 assert.equal(redirectAllowed('resolutionleague://auth', 'https://api.example'), true);
 assert.equal(redirectAllowed('exp://192.168.1.2:8081', 'https://api.example'), false, 'dev redirects off in production');
 assert.equal(redirectAllowed('exp://192.168.1.2:8081', origin), true);

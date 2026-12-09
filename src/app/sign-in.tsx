@@ -1,11 +1,12 @@
 import { WebSignIn } from '@/components/web/WebSignIn';
 import * as Clipboard from 'expo-clipboard';
-import { useLocalSearchParams } from 'expo-router';
+import { Redirect, useLocalSearchParams } from 'expo-router';
 import * as WebBrowser from 'expo-web-browser';
 import { useState } from 'react';
 import { Platform, Pressable, ScrollView, StyleSheet, TextInput, View, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { destination } from '@/auth/login-return';
 import { useSession } from '@/auth/session';
 import { USE_IN_APP_MOCK } from '@/api/transport';
 import { BrandMark } from '@/components/BrandMark';
@@ -17,7 +18,7 @@ import { GET_ATMOSPHERE_ACCOUNT_URL } from '@/constants/links';
 import { brand } from '@/theme/brand';
 
 export default function SignInScreen() {
-  const { signIn } = useSession();
+  const { actor, signIn } = useSession();
   const { next } = useLocalSearchParams<{ next?: string }>();
   const { width, height } = useWindowDimensions();
   const insets = useSafeAreaInsets();
@@ -52,6 +53,9 @@ export default function SignInScreen() {
       setBusy(false);
     }
   }
+
+  // An invite opened from sign-in can leave the original screen in the back stack.
+  if (actor && !busy) return <Redirect href={destination(next)} />;
 
   if (Platform.OS === 'web') {
     return <WebSignIn handle={handle} onHandle={setHandle} pickDemo={USE_IN_APP_MOCK ? undefined : pickDemo} copied={copied} busy={busy} error={error} submit={submit} />;

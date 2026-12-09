@@ -2,9 +2,10 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, StyleSheet, TextInput, View } from 'react-native';
 
+import { LeagueGoalPlan } from '@/components/LeagueGoalPlan';
 import { ApiRequestError } from '@/api/client';
 import type { Period } from '@/api/contract';
-import { useCreateGoal, useLeague, useMyLeagues } from '@/api/hooks';
+import { useCreateGoal, useMyGoals, useMyLeagues } from '@/api/hooks';
 import { Icon } from '@/components/icons/Icon';
 import { iconForCategory } from '@/components/ui/LeagueIcon';
 import { Button, inputStyle, Segmented } from '@/components/ui/primitives';
@@ -22,7 +23,12 @@ const categories = ['reading', 'writing', 'fitness', 'wellness', 'habit'] as con
 const PRIVATE = '__private__';
 
 export default function NewGoalScreen() {
-  const params = useLocalSearchParams<{ leagueId?: string; period?: Period }>();
+  const params = useLocalSearchParams<{ leagueId?: string; period?: Period; guided?: string }>();
+  if (params.guided === '1' && params.leagueId) return <LeagueGoalPlan id={params.leagueId} />;
+  return <NewGoalForm params={params} />;
+}
+
+function NewGoalForm({ params }: { params: { leagueId?: string; period?: Period } }) {
   const [period, setPeriod] = useState<Period>(params.period ?? 'weekly');
   const [where, setWhere] = useState<string>(params.leagueId ?? PRIVATE);
   const [text, setText] = useState('');
@@ -32,9 +38,10 @@ export default function NewGoalScreen() {
   const create = useCreateGoal();
   const isPrivate = where === PRIVATE;
 
-  // A weekly goal in a league rolls up to your bigger goal there ("Part of: ...").
-  const league = useLeague(isPrivate ? '' : where);
-  const parent = !isPrivate && period === 'weekly' ? league.data?.me.leagueGoal : undefined;
+  const monthlyGoals = useMyGoals('monthly', !isPrivate && period === 'weekly');
+  const parent = !isPrivate && period === 'weekly'
+    ? monthlyGoals.data?.goals.find(({ goal, league }) => league.id === where && goal.period === 'monthly' && goal.isCurrent)?.goal
+    : undefined;
 
   function save() {
     if (!text.trim()) return;

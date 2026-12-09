@@ -39,6 +39,7 @@ function safeRedirectUrl(value: string): URL | undefined {
 export function redirectAllowed(redirectUri: string, origin: string, configured: readonly string[] = []): boolean {
   const url = safeRedirectUrl(redirectUri);
   if (!url) return false;
+  if (origin === 'https://api.resolutionleague.com' && redirectUri === 'https://app.resolutionleague.com/auth') return true;
   if (url.protocol === 'resolutionleague:') return true;
   const explicitProtocol = ['https:', 'exp:', 'exps:'].includes(url.protocol) ||
     (url.protocol === 'http:' && ['localhost', '127.0.0.1', '[::1]'].includes(url.hostname));

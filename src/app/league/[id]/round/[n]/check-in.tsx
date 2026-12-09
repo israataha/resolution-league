@@ -7,7 +7,7 @@ import { Image, Pressable, StyleSheet, TextInput, View } from 'react-native';
 
 import { ApiRequestError, type LocalImage } from '@/api/client';
 import type { Mood } from '@/api/contract';
-import { useCheckin, useLeague } from '@/api/hooks';
+import { useCheckin, useLeague, useRound } from '@/api/hooks';
 import { Icon, type IconName } from '@/components/icons/Icon';
 import { IconTile, leagueIconName } from '@/components/ui/LeagueIcon';
 import { Button, Card, inputStyle } from '@/components/ui/primitives';
@@ -28,6 +28,7 @@ export default function CheckInScreen() {
   const desktop = useDesktop();
   const round = Number(n);
   const league = useLeague(id);
+  const details = useRound(id, round);
   const checkin = useCheckin();
   const [mood, setMood] = useState<Mood | null>(null);
   const [link, setLink] = useState('');
@@ -42,14 +43,26 @@ export default function CheckInScreen() {
       subtitle={league.data ? `${league.data.name} · Week ${round} of ${league.data.round.of}` : undefined}
     />
   );
-  if (league.isPending) return <Screen header={header} padTop={false}><LoadingState /></Screen>;
+  if (league.isPending || details.isPending) return <Screen header={header} padTop={false}><LoadingState /></Screen>;
   if (league.isError) return <Screen header={header} padTop={false}><ErrorState error={league.error} onRetry={league.refetch} /></Screen>;
+
+  if (details.isError) return <Screen header={header} padTop={false}><ErrorState error={details.error} onRetry={details.refetch} /></Screen>;
+
+  const submitted = details.data.checkins.some(entry => entry.isMine);
+  if (submitted || details.data.status !== 'checkin') {
+    const title = submitted ? 'Your check-in is in' : details.data.status === 'upcoming' ? 'Check-ins haven’t opened yet' : 'Check-ins have closed';
+    return (
+      <Screen header={header} padTop={false}>
+        <EmptyState icon="check-in" title={title} action={<Button title="See the round" variant="secondary" onPress={() => router.replace(`/league/${id}/round/${round}`)} />} />
+      </Screen>
+    );
+  }
 
   const goal = league.data.me.weeklyGoal;
   if (!goal) {
     return (
       <Screen header={header} padTop={false}>
-        <EmptyState icon="plan" title="Set a weekly goal first" message="Your check-in is proof of this week's goal." />
+        <EmptyState icon="plan" title="Set a weekly goal first" message="Your check-in is proof of this week's goal." action={<Button title="Set a weekly goal" onPress={() => router.push({ pathname: '/new-goal', params: { leagueId: id, period: 'weekly' } })} />} />
       </Screen>
     );
   }

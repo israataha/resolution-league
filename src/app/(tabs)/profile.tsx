@@ -52,7 +52,7 @@ export default function ProfileScreen() {
             <Pill label={`${p.leagues.filter(l => l.status === 'finished').length} finished`} />
             <Pill label={plural(p.awards.length, 'award')} />
           </View>}
-          {person.description ? <Body style={styles.bio}>{person.description}</Body> : null}
+          {person.description ? <Body style={[styles.bio, desktop && styles.desktopBio]}>{person.description}</Body> : null}
         </View>
       ) : null}
 
@@ -132,5 +132,6 @@ const styles = StyleSheet.create({
   award: { flexBasis: '47%', flexGrow: 1, padding: 14, alignItems: 'center', gap: 6 },
   center: { textAlign: 'center' },
   bio: { textAlign: 'center', maxWidth: 320, marginTop: 4 },
+  desktopBio: { alignSelf: 'stretch', textAlign: 'left', maxWidth: 680 },
   league: { padding: 12, flexDirection: 'row', alignItems: 'center', gap: 12 },
 });

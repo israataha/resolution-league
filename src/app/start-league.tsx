@@ -1,3 +1,4 @@
+import { openGoalPlan } from '@/components/LeagueGoalPlan';
 import * as Clipboard from 'expo-clipboard';
 import { router } from 'expo-router';
 import { useRef, useState, type ReactNode } from 'react';
@@ -109,7 +110,7 @@ export default function StartLeague() {
   const next = () => { setFeedback(''); setStep(step + 1); };
   const complete = !!created;
   const footer = <View style={styles.frame}>
-    {complete ? <Button title="Go to league" variant="secondary" onPress={() => router.replace(`/league/${created.id}`)} /> :
+    {complete ? <><Button title="Set up my goals" onPress={() => openGoalPlan(created.id, true)} /><Button title="Go to league" variant="secondary" onPress={() => router.replace(`/league/${created.id}`)} /></> :
       uncertain ? <Button title="Go to My leagues" onPress={goHome} /> :
       <Button title={step === 2 ? 'Create league' : 'Next'} disabled={!nextAllowed || create.isPending} loading={create.isPending} onPress={step === 2 ? submit : next} />}
   </View>;

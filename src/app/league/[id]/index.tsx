@@ -1,3 +1,4 @@
+import { LeagueGoalPlanButton } from '@/components/LeagueGoalPlan';
 import { useDesktop } from '@/components/web/useDesktop';
 import { LeagueOverview } from '@/components/web/LeagueOverview';
 import { router, useLocalSearchParams } from 'expo-router';
@@ -97,6 +98,7 @@ function MyWeekCard({ league: l }: { league: LeagueDetail }) {
           <Body weight="bold">{week ?? 'No weekly goal yet'}</Body>
         </View>
       </View>
+      {!(l.round.n === l.round.of && l.round.status === 'closed') && <LeagueGoalPlanButton league={l} primary={!week} />}
       <LeagueCta league={l} hasWeeklyGoal={!!week} />
     </Card>
   );
@@ -112,14 +114,7 @@ function LeagueCta({ league: l, hasWeeklyGoal }: { league: LeagueDetail; hasWeek
     );
   }
   if (cta === 'checkin') {
-    if (!hasWeeklyGoal) {
-      return (
-        <Button
-          title="Set this week's goal"
-          onPress={() => router.push({ pathname: '/new-goal', params: { leagueId: l.id, period: 'weekly' } })}
-        />
-      );
-    }
+    if (!hasWeeklyGoal) return null;
     return (
       <>
         <Button title="Do weekly check-in" onPress={() => router.push(`/league/${l.id}/round/${l.round.n}/check-in`)} />
