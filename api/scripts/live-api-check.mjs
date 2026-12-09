@@ -76,7 +76,11 @@ class Browser {
     for (let n = 0; n < 5 && page.status >= 300 && page.status < 400; n++) {
       const location = page.headers.get('location');
       check(location, 'OAuth PDS redirect is missing its destination');
-      page = await this.go(new URL(location, PDS).href);
+      const destination = new URL(location, PDS);
+      // Returning demo users may already have consented. Stop at the API boundary;
+      // only login() may consume this callback, without forwarding PDS cookies.
+      if (destination.origin === API && destination.pathname === '/auth/callback') return page;
+      page = await this.go(destination.href);
     }
     return page;
   }
@@ -97,8 +101,11 @@ async function login(account) {
   if (page.html.includes('name="password"')) page = await browser.follow(await browser.post('/oauth/authorize/sign-in', {
     request_uri: requestUri, csrf: hidden(page.html, 'csrf'), identifier: account.handle, password: account.password, action: 'sign-in',
   }));
-  check(page.status === 200 && page.html.includes('Authorize access'), `OAuth consent page was not reached (HTTP ${page.status})`);
-  const consent = await browser.post('/oauth/authorize/consent', { request_uri: requestUri, csrf: hidden(page.html, 'csrf'), did: resolved.did, action: 'allow' });
+  let consent = page;
+  if (page.status === 200) {
+    check(page.html.includes('Authorize access'), 'OAuth consent page was not reached');
+    consent = await browser.post('/oauth/authorize/consent', { request_uri: requestUri, csrf: hidden(page.html, 'csrf'), did: resolved.did, action: 'allow' });
+  }
   check(consent.status === 303 || consent.status === 302, `OAuth consent: HTTP ${consent.status}`);
   let callback;
   try { callback = new URL(consent.headers.get('location')); } catch { throw new LiveCheckError('OAuth consent did not return an API callback'); }
