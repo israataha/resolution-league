@@ -1,11 +1,11 @@
 // Cloudflare Worker entry.
 // AUTH_MODE=mock (default): every route is the mock and any bearer token signs you in as the sample user.
-// AUTH_MODE=atproto: real sign-in and sessions; every other route is still the mock until replaced.
+// AUTH_MODE=atproto: real sessions, Space-backed writes, and D1-backed application routes.
 import { JoseKey } from '@atproto/jwk-jose';
 import type { Hono } from 'hono';
 import { buildApp } from './app';
 import { createAtproto } from './auth/atproto';
-import { appOrigin } from './auth/config';
+import { appOrigin, authRedirectUris } from './auth/config';
 import { PENDING_TTL, SESSION_TTL, type AppSession } from './auth/routes';
 import { createPersonalSpaces } from './auth/spaces';
 import { durableStores } from './auth/store';
@@ -18,6 +18,8 @@ export interface Env {
   AUTH_MODE?: 'mock' | 'atproto';
   /** The API's public https origin (or http://127.0.0.1:<port> locally). It is the OAuth client's identity. */
   APP_ORIGIN: string;
+  /** Optional comma-separated exact demo/web callback URIs. Never an origin-wide allowlist. */
+  AUTH_REDIRECT_URIS?: string;
   /** Private ES256 JWK (secret). Optional locally: without it the client is a public loopback client. */
   ATPROTO_SIGNING_JWK?: string;
   OAUTH_STATE: DurableObjectNamespace;
@@ -49,6 +51,7 @@ async function build(env: Env): Promise<Hono> {
   const atproto = createAtproto(origin, { key, stores });
   return buildApp({
     origin,
+    redirectUris: authRedirectUris(env.AUTH_REDIRECT_URIS),
     atproto,
     sessions: stores<AppSession>('sessions', SESSION_TTL),
     pending: stores<{ redirectUri: string }>('pending', PENDING_TTL),

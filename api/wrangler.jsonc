@@ -5,6 +5,7 @@
   // Always deploy with `--env staging` / `--env production`. A bare `wrangler deploy` would publish this dev config
   // under the production Worker name, so `npm run deploy` is disabled.
   "name": "resolution-league-api",
+  "account_id": "adf874842159d9b3330e115c709d28fd",
   "main": "src/index.ts",
   "compatibility_date": "2026-12-01",
   // nodejs_compat: the atproto OAuth libraries use node: crypto helpers.
@@ -29,33 +30,31 @@
       "workers_dev": false,
       "preview_urls": false,
       "vars": {
-        // Start in "mock", flip to "atproto" once the secret exists and the origin is real (see DEPLOY.md).
-        "AUTH_MODE": "mock",
-        // The planned origin (not live yet). In atproto mode a placeholder origin makes the Worker answer 503 on every route.
+        // Real handlers; OAuth signing secret is provisioned per environment.
+        "AUTH_MODE": "atproto",
+        // Active Cloudflare custom domain; this origin identifies the OAuth client.
         "APP_ORIGIN": "https://api-staging.resolutionleague.com"
       },
-      // Uncomment and fill in once the domain is decided (see DEPLOY.md "Attach a custom domain"):
-      // "routes": [{ "pattern": "api-staging.resolutionleague.com", "custom_domain": true }],
+      "routes": [{ "pattern": "api-staging.resolutionleague.com", "custom_domain": true }],
       "version_metadata": { "binding": "CF_VERSION" },
       "durable_objects": { "bindings": [{ "name": "OAUTH_STATE", "class_name": "OAuthState" }] },
-      "migrations": [{ "tag": "v1", "new_sqlite_classes": ["OAuthState"] }]
-      // Later waves: "d1_databases": [{ "binding": "DB", "database_name": "resolution-league-staging", "database_id": "<from d1 create>" }]
+      "migrations": [{ "tag": "v1", "new_sqlite_classes": ["OAuthState"] }],
+      "d1_databases": [{ "binding": "DB", "database_name": "resolution-league-staging", "database_id": "697ca0db-2aa9-4305-b786-a3cce276b3d2", "migrations_dir": "migrations" }]
     },
     "production": {
       "name": "resolution-league-api-production",
       "workers_dev": false,
       "preview_urls": false,
       "vars": {
-        "AUTH_MODE": "mock",
-        // The planned origin (not live yet). It is the OAuth client's identity: changing it later signs everyone out.
+        "AUTH_MODE": "atproto",
+        // This origin identifies the OAuth client; changing it later signs everyone out.
         "APP_ORIGIN": "https://api.resolutionleague.com"
       },
-      // Uncomment once resolutionleague.com is confirmed to be a zone on this Cloudflare account. This creates the DNS record and certificate.
-      // "routes": [{ "pattern": "api.resolutionleague.com", "custom_domain": true }],
+      "routes": [{ "pattern": "api.resolutionleague.com", "custom_domain": true }],
       "version_metadata": { "binding": "CF_VERSION" },
       "durable_objects": { "bindings": [{ "name": "OAUTH_STATE", "class_name": "OAuthState" }] },
-      "migrations": [{ "tag": "v1", "new_sqlite_classes": ["OAuthState"] }]
-      // Later waves: "d1_databases": [{ "binding": "DB", "database_name": "resolution-league-production", "database_id": "<from d1 create>" }]
+      "migrations": [{ "tag": "v1", "new_sqlite_classes": ["OAuthState"] }],
+      "d1_databases": [{ "binding": "DB", "database_name": "resolution-league-production", "database_id": "94f0855c-c42d-414b-baed-d29cb930c4c1", "migrations_dir": "migrations" }]
     }
   }
 }
