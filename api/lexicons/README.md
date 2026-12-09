@@ -5,6 +5,7 @@
 | NSID | Kind | Where it lives |
 | --- | --- | --- |
 | `league` | space type (`type: "space"`, lists the collections below) | the league Space itself, created by the league creator |
+| `personal` | space type, key `self`, containing goal, checkin and award | each member owns their personal Space |
 | `leagueInfo` | record, key `self` | creator's repo, in the league Space |
 | `membership` | record, key `self` | each member's repo, in the league Space |
 | `goal` | record, key `tid` | member's repo, in the league Space (shared goals) or their personal Space (private goals) |
@@ -13,15 +14,13 @@
 
 The league Space type and the league's details record cannot share one NSID, so the Space type is `com.resolutionleague.league` and the record is `com.resolutionleague.leagueInfo`.
 
-The personal Space type is `com.resolutionleague.personal` (see `src/auth/spaces.ts`). It has no lexicon file yet; when you publish, add a `type: "space"` one listing `goal`, `checkin` and `award`.
-
 Until these are published, writes use `validate: false` (the PDS cannot resolve them). Proof photos are blobs: there is no space-specific upload method, so they go through `com.atproto.repo.uploadBlob` and are then named by a `checkin` record (see `src/records/blobs.ts`).
 
 ## Publishing
 
 Needed before a PDS can validate these records or name the Space type on consent screens.
 
-The NSIDs assume the domain `resolutionleague.com`, which is not registered yet. For the final domain, rename the NSIDs to match: the authority is the NSID without its last segment, reversed (`com.resolutionleague.goal` -> `resolutionleague.com`).
+The NSIDs assume the domain `resolutionleague.com`. For the final domain, rename the NSIDs to match: the authority is the NSID without its last segment, reversed (`com.resolutionleague.goal` -> `resolutionleague.com`).
 
 1. Pick the account that will own the lexicons and note its DID.
 2. Add a DNS TXT record named `_lexicon.resolutionleague.com` (or `_lexicon.<final domain>`) with the value `did=did:plc:yourdid`.

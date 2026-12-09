@@ -1,7 +1,10 @@
 // Tests src/records against a fake PDS network: Space and member calls, record and blob calls,
 // error mapping, converters, and the credential chain's request sequence. Run: npm run test:records
 import assert from 'node:assert/strict';
-import type { PdsSession } from '../src/auth/spaces';
+import { readFileSync } from 'node:fs';
+import { URL } from 'node:url';
+import { Lexicons, jsonStringToLex } from '@atproto/lexicon';
+import { PERSONAL_COLLECTIONS, PERSONAL_SPACE_KEY, PERSONAL_SPACE_TYPE, type PdsSession } from '../src/auth/spaces';
 import {
   addMember, addMembers, applyWrites, awardFromRecord, awardToRecord, BlobNotFoundError, blobCid, checkinFromRecord, checkinToRecord, COLLECTIONS, createHostResolver, createLeagueSpace,
   createRecord, createSpaceReader, createSpaceSigHeaders, deleteRecord, deleteSpace, endGoal, generateCredentialKey, getRecord, getSpace, getSpaceBlob, goalFromRecord, goalToRecord,
@@ -619,7 +622,7 @@ let photo: BlobRef;
   assert.equal(checkin.leagueId, base.id);
   assert.equal(checkin.goal.id, 'g9');
   assert.deepEqual(checkin.images, [`https://api.test/blobs/${DIDS.bob}/${blobCid(photo)}`]);
-  const monthly = checkinToRecord({ period: 'monthly', goalId: 'g', text: 'Month' }, { goal: { uri: 'u', text: 't' }, space, round: 2 }, now);
+  const monthly = checkinToRecord({ period: 'monthly', goalId: 'g', text: 'Month' }, { goal: { uri: goal.uri!, text: 't' }, space, round: 2 }, now);
   assert.equal(monthly.league, undefined, 'private check-ins have no league or round');
   assert.equal(monthly.round, undefined);
   assert.equal(parseCheckin({ ...rec, images: [{ nope: 1 }] }), undefined);
@@ -635,6 +638,33 @@ let photo: BlobRef;
   assert.deepEqual(parseRecordUri(`${space}/${DIDS.bob}/${COLLECTIONS.checkin}/k1`), { space, repo: DIDS.bob, collection: COLLECTIONS.checkin, rkey: 'k1' });
   assert.equal(parseRecordUri('at://did:plc:x/app.bsky.feed.post/1'), undefined);
   assert.ok(LEAGUE_SCOPE.includes('manage=create') && LEAGUE_SCOPE.includes('authority=*') && LEAGUE_SCOPE.includes('blob:image/*'));
+  const lexicons = new Lexicons();
+  for (const id of [LEAGUE_SPACE_TYPE, PERSONAL_SPACE_TYPE, ...Object.values(COLLECTIONS)]) {
+    const file = new URL(`../lexicons/${id.replaceAll('.', '/')}.json`, import.meta.url);
+    const doc = JSON.parse(readFileSync(file, 'utf8'));
+    assert.equal(doc.id, id);
+    lexicons.add(doc);
+  }
+  for (const [id, key, collections] of [
+    [LEAGUE_SPACE_TYPE, 'any', Object.values(COLLECTIONS)],
+    [PERSONAL_SPACE_TYPE, `literal:${PERSONAL_SPACE_KEY}`, PERSONAL_COLLECTIONS],
+  ] as const) {
+    const def = lexicons.getDefOrThrow(id, ['space']);
+    assert.equal(def.key, key);
+    assert.deepEqual([...def.collections].sort(), [...collections].sort());
+  }
+  // The fake PDS allocates synthetic blob IDs. Use a syntactically valid CID on the wire.
+  const image = { ...photo, ref: { $link: 'bafkreihdwdcefgh4dqkjv67uzcmw7ojee6xedzdetojuzjevtenxquvyku' } };
+  for (const record of [league, membershipToRecord({ invitedBy: DIDS.bob }, now), endGoal(weekly, now),
+    priv, { ...rec, images: [image] }, monthly, award]) {
+    const def = lexicons.getDefOrThrow(record.$type, ['record']);
+    const singleton = record.$type === COLLECTIONS.league || record.$type === COLLECTIONS.membership;
+    assert.equal(def.key, singleton ? 'literal:self' : 'tid');
+    for (const field of Object.keys(record)) {
+      assert.ok(field === '$type' || Object.hasOwn(def.record.properties, field), `${record.$type}.${field}`);
+    }
+    lexicons.assertValidRecord(record.$type, jsonStringToLex(JSON.stringify(record)));
+  }
   console.log('converters OK');
 }
 
