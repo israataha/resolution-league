@@ -1,5 +1,17 @@
-// The sign-in redirect (resolutionleague://auth?token=...) is caught by the in-app browser
-// session in src/auth/session.tsx. This route only exists so the deep link never lands on "not found".
+import { Redirect } from 'expo-router';
+
+import { LoadingState } from '@/components/ui/Screen';
+
+/**
+ * Where the API's OAuth redirect lands (resolutionleague://auth?token=...).
+ * The sign-in screen's auth session normally consumes it first; if the OS opens
+ * the app here directly instead, just go home.
+ */
 export default function AuthRedirect() {
-  return null;
+  return (
+    <>
+      <LoadingState />
+      <Redirect href="/" />
+    </>
+  );
 }

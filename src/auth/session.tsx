@@ -1,3 +1,4 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import * as Linking from 'expo-linking';
 import * as WebBrowser from 'expo-web-browser';
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
@@ -5,11 +6,24 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useState, t
 import { api, ApiRequestError } from '@/api/client';
 import type { Actor } from '@/api/contract';
 import { getToken, setToken } from '@/api/session';
+import { send, USE_IN_APP_MOCK } from '@/api/transport';
+
+WebBrowser.maybeCompleteAuthSession();
+
+const queryClient = new QueryClient({
+  defaultOptions: {
+    queries: {
+      staleTime: 30_000,
+      // A 4xx won't fix itself on retry.
+      retry: (count, err) => !(err instanceof ApiRequestError && err.status < 500) && count < 2,
+    },
+  },
+});
 
 type Session = {
   /** True until the saved token has been checked on launch. */
   isLoading: boolean;
-  /** Set when signed in. */
+  /** Set when signed in. Their DID is how screens know which rows are "you". */
   actor: Actor | null;
   signIn: (handle: string) => Promise<void>;
   signOut: () => Promise<void>;
@@ -23,10 +37,48 @@ export function useSession(): Session {
   return s;
 }
 
+/** The signed-in person, shaped like a query so screens can read `.data`. */
+export function useMe() {
+  return { data: useSession().actor ?? undefined };
+}
+
 const MESSAGES: Record<string, string> = {
   access_denied: 'Sign-in was cancelled.',
   login_failed: 'Sign-in did not finish. Try again.',
 };
+
+/** Reads `token` or `error` from the URL the API redirects back to. */
+function tokenFromRedirect(url: string): string {
+  const { queryParams } = Linking.parse(url);
+  const error = queryParams?.error;
+  if (error) throw new Error(MESSAGES[String(error)] ?? 'Sign-in failed.');
+  const token = queryParams?.token;
+  if (typeof token !== 'string' || !token) throw new Error('Sign-in did not return a session.');
+  return token;
+}
+
+/**
+ * atproto sign-in: the API runs OAuth with the person's PDS (a confidential client),
+ * then redirects back to us with a session token. The app never sees atproto credentials.
+ */
+async function authorize(handle: string): Promise<string> {
+  // Resolves to resolutionleague://auth in a development build or release; exp://... in Expo Go.
+  const redirectUri = Linking.createURL('auth');
+  const { authorizeUrl } = await api.login({ handle, redirectUri });
+
+  if (USE_IN_APP_MOCK) {
+    // No browser needed: ask the in-app mock's callback where it would redirect.
+    const url = new URL(authorizeUrl);
+    const res = await send(url.pathname + url.search, { method: 'GET', redirect: 'manual' });
+    const location = res.headers.get('location');
+    if (!location) throw new Error('Mock sign-in did not redirect.');
+    return tokenFromRedirect(location);
+  }
+
+  const result = await WebBrowser.openAuthSessionAsync(authorizeUrl, redirectUri);
+  if (result.type !== 'success') throw new Error('Sign-in was cancelled.');
+  return tokenFromRedirect(result.url);
+}
 
 export function SessionProvider({ children }: { children: ReactNode }) {
   const [actor, setActor] = useState<Actor | null>(null);
@@ -54,19 +106,12 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const signIn = useCallback(async (handle: string) => {
-    // Resolves to resolutionleague://auth in a development build or release; exp://... in Expo Go.
-    const redirectUri = Linking.createURL('auth');
-    const { authorizeUrl } = await api.login({ handle: handle.trim(), redirectUri });
-    const result = await WebBrowser.openAuthSessionAsync(authorizeUrl, redirectUri);
-    if (result.type !== 'success') throw new Error('Sign-in was cancelled.');
-    const params = new URL(result.url).searchParams;
-    const error = params.get('error');
-    if (error) throw new Error(MESSAGES[error] ?? 'Sign-in failed.');
-    const token = params.get('token');
-    if (!token) throw new Error('Sign-in did not return a session.');
+    const token = await authorize(handle.trim().replace(/^@/, ''));
     await setToken(token);
     try {
-      setActor(await api.me());
+      const me = await api.me();
+      queryClient.clear();
+      setActor(me);
     } catch (e) {
       await setToken(null);
       throw e;
@@ -80,9 +125,14 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       // Offline: the local token is removed anyway.
     }
     await setToken(null);
+    queryClient.clear();
     setActor(null);
   }, []);
 
   const value = useMemo(() => ({ isLoading, actor, signIn, signOut }), [isLoading, actor, signIn, signOut]);
-  return <SessionContext.Provider value={value}>{children}</SessionContext.Provider>;
+  return (
+    <QueryClientProvider client={queryClient}>
+      <SessionContext.Provider value={value}>{children}</SessionContext.Provider>
+    </QueryClientProvider>
+  );
 }

@@ -1,11 +1,37 @@
 import type * as C from './contract';
 import { getToken } from './session';
+import { send, USE_IN_APP_MOCK } from './transport';
 
 /**
- * Set EXPO_PUBLIC_API_URL in .env. iOS simulator: http://localhost:8787,
+ * Set EXPO_PUBLIC_API_URL in .env to use a server. iOS simulator: http://localhost:8787,
  * Android emulator: http://10.0.2.2:8787, phone: your deployed *.workers.dev URL.
+ * Leave it unset to run the mock API inside the app (see transport.ts).
  */
-export const API_URL = process.env.EXPO_PUBLIC_API_URL ?? 'http://localhost:8787';
+export { API_URL } from './transport';
+
+/** A photo picked on the device, ready to upload. */
+export interface LocalImage {
+  uri: string;
+  name: string;
+  type: string;
+}
+
+/** Weekly check-in: the contract's fields plus proof photos. */
+export type WeeklyCheckinInput = C.WeeklyCheckinFields & { images: LocalImage[] };
+
+function checkinBody(input: WeeklyCheckinInput): FormData | C.WeeklyCheckinFields {
+  const { images, ...fields } = input;
+  // The in-app mock can't read React Native file parts, so it gets JSON (the mock accepts both).
+  if (USE_IN_APP_MOCK) return fields;
+  const form = new FormData();
+  form.append('goalId', fields.goalId);
+  form.append('mood', fields.mood);
+  form.append('text', fields.text);
+  for (const link of fields.links ?? []) form.append('links', link);
+  // React Native's FormData takes { uri, name, type } for files.
+  for (const img of images) form.append('images', img as unknown as Blob);
+  return form;
+}
 
 export class ApiRequestError extends Error {
   constructor(public status: number, public body: C.ApiError) {
@@ -25,7 +51,7 @@ async function request<T>(method: string, path: string, body?: unknown, opts: { 
     headers['content-type'] = 'application/json';
     payload = JSON.stringify(body);
   }
-  const res = await fetch(`${API_URL}${path}`, { method, headers, body: payload });
+  const res = await send(path, { method, headers, body: payload });
   if (res.status === 204) return undefined as T;
   const json = await res.json().catch(() => ({ error: 'server_error', message: res.statusText }));
   if (!res.ok) throw new ApiRequestError(res.status, json as C.ApiError);
@@ -63,9 +89,9 @@ export const api = {
   round: (leagueId: string, n: number) => request<C.RoundDetail>('GET', `/leagues/${leagueId}/rounds/${n}`),
   setRoundSchedule: (leagueId: string, n: number, b: C.SetRoundScheduleRequest) =>
     request<C.SetRoundScheduleResponse>('PUT', `/leagues/${leagueId}/rounds/${n}/schedule`, b),
-  /** `form` is multipart: goalId, mood, text, links (repeatable), images (repeatable files). */
-  checkin: (leagueId: string, n: number, form: FormData) =>
-    request<C.Checkin>('POST', `/leagues/${leagueId}/rounds/${n}/checkin`, form),
+  /** Sent as multipart: goalId, mood, text, links (repeatable), images (repeatable files). */
+  checkin: (leagueId: string, n: number, input: WeeklyCheckinInput) =>
+    request<C.Checkin>('POST', `/leagues/${leagueId}/rounds/${n}/checkin`, checkinBody(input)),
   vote: (leagueId: string, n: number, b: C.VoteRequest) => request<void>('POST', `/leagues/${leagueId}/rounds/${n}/vote`, b),
   standings: (leagueId: string) => request<C.StandingsResponse>('GET', `/leagues/${leagueId}/standings`),
 

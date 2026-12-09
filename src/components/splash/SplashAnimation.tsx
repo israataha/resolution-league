@@ -5,7 +5,7 @@
 // Usage: show this right after the native splash hides, then navigate in onDone.
 //   <SplashAnimation onDone={() => router.replace('/sign-in')} />
 
-import React, { useEffect, useRef } from 'react';
+import React, { useEffect, useState } from 'react';
 import { AccessibilityInfo, Animated, Easing, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import Svg, { Circle, G, Path, SvgXml } from 'react-native-svg';
 
@@ -19,7 +19,7 @@ const BLOCKS = [
 ];
 
 // Vector background: sky, clouds, mountain, hills and pines (same as splash-background.svg)
-const BACKGROUND = `<svg xmlns="http://www.w3.org/2000/svg" width="390" height="844" viewBox="0 0 390 844" preserveAspectRatio="xMidYMax slice">
+export const SPLASH_BACKGROUND = `<svg xmlns="http://www.w3.org/2000/svg" width="390" height="844" viewBox="0 0 390 844" preserveAspectRatio="xMidYMax slice">
 <defs>
 <linearGradient id="rn-sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FFB39E"></stop><stop offset=".4" stop-color="#FFD3C2"></stop><stop offset=".66" stop-color="#FFF1E6"></stop><stop offset=".8" stop-color="#FFF9F3"></stop></linearGradient>
 <linearGradient id="rn-mtn" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#8FB9E2"></stop><stop offset="1" stop-color="#B9D6EE"></stop></linearGradient>
@@ -50,10 +50,10 @@ function Layer({ size, children }: { size: number; children: React.ReactNode }) 
 export function SplashAnimation({ size = 230, onDone }: { size?: number; onDone?: () => void }) {
   const { width, height } = useWindowDimensions();
   const k = size / 220;
-  const blocks = useRef(BLOCKS.map(() => new Animated.Value(0))).current;
-  const drop = useRef(new Animated.Value(-150 * k)).current;
-  const flagOpacity = useRef(new Animated.Value(0)).current;
-  const wave = useRef(new Animated.Value(0)).current;
+  const [blocks] = useState(() => BLOCKS.map(() => new Animated.Value(0)));
+  const [drop] = useState(() => new Animated.Value(-150 * k));
+  const [flagOpacity] = useState(() => new Animated.Value(0));
+  const [wave] = useState(() => new Animated.Value(0));
 
   useEffect(() => {
     let cancelled = false;
@@ -95,7 +95,7 @@ export function SplashAnimation({ size = 230, onDone }: { size?: number; onDone?
 
   return (
     <View style={styles.screen} accessibilityLabel="Resolution League">
-      <SvgXml xml={BACKGROUND} width={width} height={height} preserveAspectRatio="xMidYMax slice" style={StyleSheet.absoluteFill} />
+      <SvgXml xml={SPLASH_BACKGROUND} width={width} height={height} preserveAspectRatio="xMidYMax slice" style={StyleSheet.absoluteFill} />
       <View style={[styles.content, { paddingTop: height * 0.19 }]}>
         <View style={{ width: size, height: size }}>
           {/* flag: pole and knob drop; cloth and star also wave around the pole */}
