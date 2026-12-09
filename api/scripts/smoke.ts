@@ -16,6 +16,20 @@ function expect(name: string, ok: boolean, detail?: unknown) {
   console.log(`${ok ? 'ok  ' : 'FAIL'} ${name}${ok ? '' : ' ' + JSON.stringify(detail).slice(0, 300)}`);
 }
 
+const scheduleStart = Date.parse('2028-01-03T00:00:00Z');
+for (const [duration, count] of Object.entries({month:4, quarter:13, annual:52})) {
+  const roundSchedules = Array.from({length:count}, (_,i)=>({
+    checkinDueAt:new Date(scheduleStart+(7*i+4)*86400000).toISOString(),
+    votingClosesAt:new Date(scheduleStart+(7*i+8)*86400000).toISOString(),
+  }));
+  const request = {name:'Schedule QA', description:'',duration,startsAt:new Date(scheduleStart).toISOString(),visibility:'inviteOnly',mode:'ownGoals'};
+  const invalid = await call('POST','/leagues',{...request, roundSchedules:roundSchedules.slice(1)});
+  expect('mock rejects partial '+duration, invalid.status===400);
+  const made = await call('POST','/leagues',{...request, roundSchedules});
+  const rounds = await call('GET','/leagues/'+made.json.id+'/rounds');
+  expect('mock stores '+count+' deadlines', rounds.status===200 && rounds.json.length===count && rounds.json.every((r:any,i:number)=>r.checkinDueAt===roundSchedules[i].checkinDueAt && r.votingClosesAt===roundSchedules[i].votingClosesAt));
+}
+
 const login = await call('POST', '/auth/login', { handle: 'you.bsky.social', redirectUri: 'resolutionleague://auth' }, { 'content-type': 'application/json' });
 expect('POST /auth/login', login.status === 200 && login.json.authorizeUrl, login.json);
 const cb = await app.request(new URL(login.json.authorizeUrl).pathname + new URL(login.json.authorizeUrl).search);

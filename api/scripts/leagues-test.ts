@@ -339,3 +339,28 @@ for (const themeId of ['cooking', 'outdoors', 'art', 'language', 'connection']) 
   assert.equal(detail.theme?.id, themeId);
   assert.ok(detail.sharedGoal?.length);
 }
+
+const scheduleStart = Date.parse('2028-01-03T00:00:00Z'), dayMs = 86400000;
+const dates = (n: number) => Array.from({ length: n }, (_, i) => ({
+  checkinDueAt: new Date(scheduleStart + (7*i+5)*dayMs).toISOString(),
+  votingClosesAt: new Date(scheduleStart + (7*i+8)*dayMs).toISOString(),
+}));
+const scheduleLeague = { ...request, startsAt: new Date(scheduleStart).toISOString() };
+for (const [duration, count] of Object.entries({month:4,quarter:13,annual:52})) {
+  const roundSchedules = dates(count);
+  const made = await call('POST','/leagues',alice,{...scheduleLeague,duration,roundSchedules});
+  assert.equal(made.status,201);
+  const rows = await D.listSchedules(t.deps.db,(await json<C.CreateLeagueResponse>(made)).id);
+  assert.deepEqual(rows.map(r=>({checkinDueAt:r.checkin_due_at,votingClosesAt:r.voting_closes_at})),roundSchedules);
+}
+const noOverride = await json<C.CreateLeagueResponse>(await call('POST','/leagues',alice,scheduleLeague));
+assert.deepEqual(await D.listSchedules(t.deps.db,noOverride.id),[]);
+const invalidDates = dates(4);
+for (const roundSchedules of [null, [], dates(3), dates(5), [...invalidDates.slice(0,3), {checkinDueAt:'2028-02-30T00:00:00Z',votingClosesAt:'not a date'}],
+  [{...invalidDates[0], votingClosesAt:invalidDates[0].checkinDueAt},...invalidDates.slice(1)],
+  [invalidDates[1],...invalidDates.slice(1)]]) {
+  const callsBefore: number = pds.calls.length;
+  assert.equal((await call('POST','/leagues',alice,{...scheduleLeague,roundSchedules})).status,400);
+  assert.equal(pds.calls.length,callsBefore);
+}
+console.log('creation schedules: 4/13/52 stored, default omission and invalid/partial inputs verified');

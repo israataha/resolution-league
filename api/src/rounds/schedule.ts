@@ -97,3 +97,23 @@ export function validateSchedule(
 
   return { ok: true, checkinDueAt: checkin, votingClosesAt: voting };
 }
+
+/** Validate the complete creation payload before allocating a Space or touching the index. */
+export function creationSchedules(league: League, body: unknown, now: number):
+  { ok: true; schedules: CustomSchedule[] } | { ok: false; message: string } {
+  if (body === undefined) return { ok: true, schedules: [] };
+  const count = roundCountFor[league.duration];
+  if (!Array.isArray(body) || body.length !== count) {
+    return { ok: false, message: `Provide exactly ${count} round schedules in order.` };
+  }
+  const schedules: CustomSchedule[] = [];
+  for (const [index, entry] of body.entries()) {
+    const parsed = validateSchedule(league, index + 1, undefined, entry, now);
+    if (!parsed.ok) return { ok: false, message: `Round ${index + 1}: ${parsed.message}` };
+    if (index && parsed.votingClosesAt <= schedules[index - 1].votingClosesAt) {
+      return { ok: false, message: 'Voting deadlines must advance in round order.' };
+    }
+    schedules.push({ checkinDueAt: parsed.checkinDueAt, votingClosesAt: parsed.votingClosesAt });
+  }
+  return { ok: true, schedules };
+}

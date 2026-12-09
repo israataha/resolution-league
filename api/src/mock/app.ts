@@ -254,6 +254,8 @@ app.post('/leagues', async (c) => {
   const theme = b.themeId ? D.themes.find((t) => t.id === b.themeId) : undefined;
   if (b.mode === 'theme' && !theme) return err(c, 400, 'invalid_request', 'themeId must be one of GET /themes');
   if (b.sharedGoal !== undefined && !validLeagueTarget(b.sharedGoal)) return err(c, 400, 'invalid_request', 'Enter a valid league target.');
+  const parsed = R.creationSchedules({ startsAt: start, duration: b.duration }, b.roundSchedules, D.NOW);
+  if (!parsed.ok) return err(c, 400, 'invalid_request', parsed.message);
   const id = `l${Date.now().toString(36)}-${nextLeagueNumber++}`;
   D.leagues.push({
     id,
@@ -269,6 +271,7 @@ app.post('/leagues', async (c) => {
     admin: me,
     members: [me],
   });
+  parsed.schedules.forEach((schedule, index) => D.schedules.set(`${id}:${index + 1}`, schedule));
   const code = `${id}-invite`;
   D.invites.push({ code, leagueId: id, createdBy: me });
   return c.json<C.CreateLeagueResponse>({ id, inviteUrl: `https://resolutionleague.com/i/${code}` }, 201);

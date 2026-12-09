@@ -1,3 +1,5 @@
+import { DeadlineControl } from '@/components/leagues/DeadlineControl';
+import { leagueDeadlines, type WeeklyDeadline } from '@/lib/leagueDeadlines';
 import { defaultLeagueTarget, validLeagueTarget } from '@/lib/leagueTarget';
 import { openGoalPlan } from '@/components/LeagueGoalPlan';
 import * as Clipboard from 'expo-clipboard';
@@ -5,7 +7,7 @@ import { router } from 'expo-router';
 import { useRef, useState, type ReactNode } from 'react';
 import { Image, Platform, Pressable, Share, StyleSheet, TextInput, View } from 'react-native';
 import { OFFICIAL_LEAGUE_CREATOR_DID } from '../../api/src/league-policy';
-import { defaultSchedule, roundCountFor } from '../../api/src/rounds/schedule';
+import { roundCountFor } from '../../api/src/rounds/schedule';
 import { ApiRequestError } from '@/api/client';
 import type { CreateLeagueResponse, Duration, LeagueMode, Visibility } from '@/api/contract';
 import { useCreateLeague, useThemes } from '@/api/hooks';
@@ -57,6 +59,14 @@ export default function StartLeague() {
   const target = targetDrafts[targetKey] ?? (theme ? defaultLeagueTarget(theme, duration) : '');
   const targetValid = mode === 'ownGoals' || validLeagueTarget(target);
   const [start, setStart] = useState(nextMonday);
+  const [checkinChoice, setCheckinChoice] = useState<WeeklyDeadline>();
+  const [votingChoice, setVotingChoice] = useState<WeeklyDeadline>();
+  const checkin = checkinChoice ?? { weekday: (start.getDay() + 6) % 7, time: '21:00' };
+  const voting = votingChoice ?? { weekday: (start.getDay() + 2) % 7, time: '21:00' };
+  const deadlines = leagueDeadlines(start, duration, checkin, voting);
+  const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+  const first = deadlines.schedules?.[0];
+  const formatDeadline = (iso: string) => new Date(iso).toLocaleString(undefined, { weekday: 'short', year: 'numeric', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit', timeZoneName: 'short' });
   const [visibility, setVisibility] = useState<Visibility>('inviteOnly');
   const [created, setCreated] = useState<CreateLeagueResponse>();
   const [feedback, setFeedback] = useState('');
@@ -68,7 +78,7 @@ export default function StartLeague() {
   const suggestedIcon = mode === 'theme' && theme ? iconForCategory(theme.category) : 'goals-active';
   const chosenIcon = icon ?? suggestedIcon;
   const selectedVisibility = official ? visibility : 'inviteOnly';
-  const nextAllowed = step === 0 ? mode === 'ownGoals' || !!theme : !!title && targetValid;
+  const nextAllowed = step === 0 ? mode === 'ownGoals' || !!theme : !!title && targetValid && !!deadlines.schedules;
   const goHome = () => router.replace('/');
   function back() {
     if (pending.current) return;
@@ -78,12 +88,12 @@ export default function StartLeague() {
     else goHome();
   }
   async function submit() {
-    if (pending.current || created || uncertain || !title || !targetValid || (mode === 'theme' && !theme)) return;
+    if (pending.current || created || uncertain || !title || !deadlines.schedules || !targetValid || (mode === 'theme' && !theme)) return;
     pending.current = true;
     setFeedback('');
     try {
       const result = await create.mutateAsync({ name: title, description: '', icon: chosenIcon, duration,
-        startsAt: start.toISOString(), mode, ...(mode === 'theme' && theme ? { themeId: theme.id, sharedGoal: target.trim() } : {}), visibility: selectedVisibility });
+        startsAt: start.toISOString(), roundSchedules: deadlines.schedules, mode, ...(mode === 'theme' && theme ? { themeId: theme.id, sharedGoal: target.trim() } : {}), visibility: selectedVisibility });
       setCreated(result);
     } catch (error) {
       if (error instanceof ApiRequestError && error.status >= 400 && error.status < 500) {
@@ -156,6 +166,10 @@ export default function StartLeague() {
           {mode === 'theme' && <Field label="League target"><TextInput accessibilityLabel="League target" value={target} onChangeText={value => setTargetDrafts(prev => ({ ...prev, [targetKey]: value }))} style={inputStyle} multiline />
             {!targetValid && <Body size={13}>Enter a target of up to 300 characters.</Body>}</Field>}
           <Field label="Starts"><StartDate value={start} onChange={setStart} /></Field>
+          <Body size={13} muted>Weekly deadlines use 24-hour time in {timeZone}.</Body>
+          <DeadlineControl label="Check-ins due" value={checkin} onChange={setCheckinChoice} />
+          <DeadlineControl label="Votes due" value={voting} onChange={setVotingChoice} />
+          {deadlines.error && <Body accessibilityLiveRegion="polite" color={brand.deepCoral}>{deadlines.error}</Body>}
           <Field label="Who can join?"><View style={styles.row}>
             <Choice title="Invite only" detail="People with your link" active={selectedVisibility === 'inviteOnly'} onPress={() => setVisibility('inviteOnly')} />
             {official && <Choice title="Open" detail="Anyone can find it" active={selectedVisibility === 'open'} onPress={() => setVisibility('open')} />}
@@ -168,7 +182,9 @@ export default function StartLeague() {
               ['Type', mode === 'theme' ? `Same goal · ${theme?.name} theme` : 'Own goals'],
               ['Length', `${lengths.find(l => l.value === duration)?.label} · ${roundCountFor[duration]} weekly rounds`],
               ['Starts', formatStartDay(start)],
-              ['First check-in due', new Date(defaultSchedule(start.getTime()).checkinDueAt).toLocaleString(undefined, { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })],
+              ['Time zone', timeZone],
+              ['First check-in due', first && formatDeadline(first.checkinDueAt)],
+              ['First votes due', first && formatDeadline(first.votingClosesAt)],
               ['Who can join', selectedVisibility === 'open' ? 'Open' : 'Invite only'],
             ].map(([k,v]) => <View key={k} style={styles.summary}><Body muted size={14}>{k}</Body><Body size={14} weight="bold" style={styles.value}>{v}</Body></View>)}
           </Card>

@@ -2,6 +2,7 @@ import { OFFICIAL_LEAGUE_CREATOR_DID } from '../league-policy';
 // League index and membership.
 
 import type * as C from '../contract';
+import type { CustomSchedule } from '../rounds';
 import { ROUND_COUNT, actorColumns, joinedActor, type JoinedActor, type LeagueRow, type MemberRow } from './rows';
 import { all, first, likeEscape, mapDbError, nullable, run, stmt, DbNotFoundError, type Db } from './types';
 import { getInvite } from './invites';
@@ -9,6 +10,7 @@ import { getInvite } from './invites';
 const WEEK = 7 * 24 * 60 * 60 * 1000;
 
 export interface NewLeague {
+  schedules?: CustomSchedule[];
   id: string;
   uri: string;
   name: string;
@@ -30,7 +32,7 @@ export async function insertLeague(db: Db, l: NewLeague): Promise<void> {
   const createdAt = l.createdAt ?? new Date().toISOString();
   const endsAt = new Date(Date.parse(l.startsAt) + ROUND_COUNT[l.duration] * WEEK).toISOString();
   try {
-    await db.batch([
+    const writes = [
       stmt(
         db,
         `INSERT INTO leagues (id, uri, name, description, icon, duration, mode, theme_id, theme_name, theme_icon, theme_category,
@@ -41,7 +43,17 @@ export async function insertLeague(db: Db, l: NewLeague): Promise<void> {
         nullable(l.theme?.sharedGoal), l.visibility, l.startsAt, endsAt, l.adminDid, createdAt,
       ),
       stmt(db, `INSERT INTO league_members (league_id, did, membership_uri, joined_at) VALUES (?, ?, ?, ?)`, l.id, l.adminDid, l.membershipUri, createdAt),
-    ]);
+    ];
+    if (l.schedules?.length) {
+      const deadlines = l.schedules.map(schedule => ({
+        checkin: new Date(schedule.checkinDueAt).toISOString(),
+        voting: new Date(schedule.votingClosesAt).toISOString(),
+      }));
+      writes.push(stmt(db, `INSERT INTO round_schedules (league_id, round, checkin_due_at, voting_closes_at, set_by, updated_at)
+        SELECT ?, key + 1, json_extract(value, '$.checkin'), json_extract(value, '$.voting'), ?, ?
+        FROM json_each(?)`, l.id, l.adminDid, createdAt, JSON.stringify(deadlines)));
+    }
+    await db.batch(writes);
   } catch (e) {
     mapDbError(e, 'A league with that id already exists.');
   }

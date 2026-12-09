@@ -191,6 +191,8 @@ export interface CreateLeagueRequest {
   description: string;
   icon?: string;
   duration: Duration;
+  /** Optional custom deadlines, one pair per round in order. */
+  roundSchedules?: SetRoundScheduleRequest[];
   startsAt: string;
   mode: LeagueMode;
   sharedGoal?: string;

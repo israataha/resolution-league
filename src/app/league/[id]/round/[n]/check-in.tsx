@@ -101,7 +101,7 @@ export default function CheckInScreen() {
   }
 
   if (desktop) return (
-    <WebCheckIn league={league.data} mood={mood} setMood={setMood} link={link} setLink={setLink}
+    <WebCheckIn league={league.data} round={details.data} mood={mood} setMood={setMood} link={link} setLink={setLink}
       text={text} setText={setText} photos={photos} setPhotos={setPhotos} error={error}
       busy={checkin.isPending} ready={!!ready} submit={submit} />
   );

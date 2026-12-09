@@ -86,6 +86,8 @@ export function leaguesRoutes(deps: AppDeps) {
     const theme = preset && { ...preset, sharedGoal: b.sharedGoal === undefined
       ? preset.sharedGoals?.[request.duration] ?? preset.sharedGoal
       : recordText(b.sharedGoal, 'sharedGoal', fields.sharedGoal) };
+    const parsed = R.creationSchedules({ startsAt: startTime, duration: request.duration }, b.roundSchedules, deps.now());
+    if (!parsed.ok) fail(400, 'invalid_request', parsed.message);
     if (theme) request.sharedGoal = theme.sharedGoal;
     const pds = await deps.atproto.restore(did);
     await actor(deps, did);
@@ -96,7 +98,7 @@ export function leaguesRoutes(deps: AppDeps) {
         { op: 'create', collection: S.COLLECTIONS.league, rkey: S.SELF_RKEY, value: S.leagueToRecord(request, new Date(deps.now())) },
         { op: 'create', collection: S.COLLECTIONS.membership, rkey: S.SELF_RKEY, value: S.membershipToRecord({ role: 'admin' }, new Date(deps.now())) },
       ] });
-      await D.insertLeague(deps.db, { id: created.id, uri: created.space, ...request, theme, adminDid: did,
+      await D.insertLeague(deps.db, { id: created.id, uri: created.space, ...request, schedules: parsed.schedules, theme, adminDid: did,
         membershipUri: S.recordUri(created.space, did, S.COLLECTIONS.membership, S.SELF_RKEY), createdAt: iso(deps) });
     } catch (error) {
       let indexed: D.LeagueRow | null | undefined;

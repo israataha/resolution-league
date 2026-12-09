@@ -2,7 +2,7 @@ import { Link } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
 
 import type { LocalImage } from '@/api/client';
-import type { LeagueDetail, Mood } from '@/api/contract';
+import type { LeagueDetail, Mood, RoundDetail } from '@/api/contract';
 import { Icon } from '@/components/icons/Icon';
 import { AvatarStack } from '@/components/ui/Avatar';
 
@@ -14,6 +14,7 @@ const moods = [
 
 type Props = {
   league: LeagueDetail;
+  round: RoundDetail;
   mood: Mood | null;
   setMood: (mood: Mood) => void;
   link: string;
@@ -28,7 +29,7 @@ type Props = {
   submit: () => void;
 };
 
-export function WebCheckIn({ league, mood, setMood, link, setLink, text, setText, photos, setPhotos, error, busy, ready, submit }: Props) {
+export function WebCheckIn({ league, round, mood, setMood, link, setLink, text, setText, photos, setPhotos, error, busy, ready, submit }: Props) {
   const picker = useRef<HTMLInputElement>(null);
   const urls = useRef(new Set<string>());
   const [fileError, setFileError] = useState('');
@@ -36,7 +37,8 @@ export function WebCheckIn({ league, mood, setMood, link, setLink, text, setText
     const created = urls.current;
     return () => { for (const url of created) URL.revokeObjectURL(url); };
   }, []);
-  const deadline = new Date(league.round.checkinDueAt).toLocaleString(undefined, { weekday: 'long', hour: 'numeric', minute: '2-digit' });
+  const formatDeadline = (value: string) => new Date(value).toLocaleString(undefined, { weekday: 'long', hour: 'numeric', minute: '2-digit' });
+  const deadline = formatDeadline(round.checkinDueAt);
   function add(files: FileList) {
     const selected = Array.from(files);
     if (selected.some(file => !['image/jpeg', 'image/png'].includes(file.type))) {
@@ -54,7 +56,7 @@ export function WebCheckIn({ league, mood, setMood, link, setLink, text, setText
   const goal = league.me.weeklyGoal!;
   return <main className="rl-checkin">
     <Link href={`/league/${league.id}`} asChild><a className="rl-back">‹　{league.name}</a></Link>
-    <h1>Weekly check-in</h1><p className="rl-subtitle">{league.name} · week {league.round.n} of {league.round.of} · due {deadline}</p>
+    <h1>Weekly check-in</h1><p className="rl-subtitle">{league.name} · week {round.n} of {round.of} · due {deadline}</p>
     <div className="rl-checkin-columns">
       <form className="rl-panel rl-proof" onSubmit={event => { event.preventDefault(); if (ready && !busy) submit(); }}>
         <div className="rl-goal-summary"><Icon name="goals-active" size={46} /><div><h2>{goal.text}</h2>{goal.parent && <span>Part of: {goal.parent.text}</span>}</div></div>
@@ -75,7 +77,7 @@ export function WebCheckIn({ league, mood, setMood, link, setLink, text, setText
         {error && <p role="alert">{error}</p>}
         <div className="rl-buttons"><Link href={`/league/${league.id}`}>Cancel</Link><button disabled={!ready || busy}>{busy ? 'Checking in…' : 'Check in'}</button></div>
       </form>
-      <aside className="rl-rail"><section className="rl-panel"><Icon name="medal" size={48} /><h2>What happens next</h2><p>Check-ins close {deadline}. Then everyone in the league ranks the week&apos;s check-ins 1st, 2nd and 3rd.</p></section>
+      <aside className="rl-rail"><section className="rl-panel"><Icon name="medal" size={48} /><h2>What happens next</h2><p>Check-ins close {deadline}. Then everyone in the league ranks the week&apos;s check-ins 1st, 2nd and 3rd. Votes are due {formatDeadline(round.votingClosesAt)}.</p></section>
         <section className="rl-panel"><small>Already in</small><div><AvatarStack actors={league.members.filter(member => member.submitted).map(member => member.actor)} /><span>{league.submittedCount} of {league.members.length}</span></div></section>
       </aside>
     </div>
