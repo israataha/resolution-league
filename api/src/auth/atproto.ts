@@ -128,10 +128,17 @@ export function createAtproto(
         const res = await oauthFetch(new URL('https://public.api.bsky.app/xrpc/app.bsky.actor.getProfile?actor=' + encodeURIComponent(did)), {
           signal: AbortSignal.timeout(2500),
         });
-        const p = (await res.json()) as { did?: string; handle?: string; displayName?: string; avatar?: string };
+        const p = (await res.json()) as { did?: string; handle?: string; displayName?: string; avatar?: string; description?: string; pronouns?: string };
         if (res.ok && p.did === did && p.handle) {
           const avatar = p.avatar && URL.canParse(p.avatar) && new URL(p.avatar).origin === 'https://cdn.bsky.app' ? p.avatar : undefined;
-          return { did, handle: p.handle, displayName: p.displayName?.trim() || undefined, avatar };
+          return {
+            did,
+            handle: p.handle,
+            displayName: p.displayName?.trim() || undefined,
+            avatar,
+            description: p.description?.trim() || undefined,
+            pronouns: p.pronouns?.trim() || undefined,
+          };
         }
       } catch {
         // Accounts without a Bluesky profile still sign in.

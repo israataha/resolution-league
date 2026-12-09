@@ -45,6 +45,10 @@ export interface Actor {
   handle: string;
   displayName?: string;
   avatar?: string; // image URL
+  /** Bio from their Bluesky profile. */
+  description?: string;
+  /** e.g. "she/her", from their Bluesky profile. */
+  pronouns?: string;
 }
 
 export interface LeagueRef {
