@@ -148,6 +148,9 @@ export interface LeagueMember {
   weeklyGoal?: { id: string; text: string };
   /** Checked in for the current round. */
   submitted: boolean;
+  /** ISO timestamp the member joined the league. */
+  joinedAt?: string;
+  role?: 'admin' | 'member';
 }
 export interface LeagueDetail {
   id: string;
@@ -300,7 +303,13 @@ export interface Checkin {
   mood?: Mood;
   text: string;
   links: string[];
-  images: string[]; // URLs
+  /**
+   * Absolute URLs of the API's photo proxy: GET /blobs/:checkinId/:n.
+   * Photos live in atproto Spaces, which clients cannot read directly, so
+   * the API fetches them with the caller's membership and streams them back
+   * (requires the normal Bearer session).
+   */
+  images: string[];
   createdAt: string;
   isMine: boolean;
 }
