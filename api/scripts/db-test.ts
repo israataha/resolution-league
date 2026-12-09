@@ -1,3 +1,4 @@
+import { OFFICIAL_LEAGUE_CREATOR_DID } from '../src/league-policy';
 // Tests the app database layer: the real migrations and repository code over node:sqlite.
 // Run: npm run test:db
 import assert from 'node:assert/strict';
@@ -70,11 +71,11 @@ test('members come with cached actor profiles, falling back to the DID', async (
 
 test('open-league search: q, duration, exclusion of mine and of invite-only', async () => {
   const d = freshDb();
-  await seedLeague(d, 'read', { name: 'Reading League', duration: 'quarter' });
-  await seedLeague(d, 'run', { name: 'Run 100%_Club', duration: 'month', description: 'miles' });
-  await seedLeague(d, 'move', { name: 'Move', duration: 'month', mode: 'theme', theme: { id: 'fit', name: 'Fitness', category: 'fitness', sharedGoal: 'g' } });
-  await seedLeague(d, 'secret', { name: 'Reading Secret', visibility: 'inviteOnly' });
-  await seedLeague(d, 'old', { name: 'Old reading', startsAt: '2020-01-06T00:00:00.000Z' });
+  await seedLeague(d, 'read', { adminDid: OFFICIAL_LEAGUE_CREATOR_DID, name: 'Reading League', duration: 'quarter' });
+  await seedLeague(d, 'run', { adminDid: OFFICIAL_LEAGUE_CREATOR_DID, name: 'Run 100%_Club', duration: 'month', description: 'miles' });
+  await seedLeague(d, 'move', { adminDid: OFFICIAL_LEAGUE_CREATOR_DID, name: 'Move', duration: 'month', mode: 'theme', theme: { id: 'fit', name: 'Fitness', category: 'fitness', sharedGoal: 'g' } });
+  await seedLeague(d, 'secret', { adminDid: OFFICIAL_LEAGUE_CREATOR_DID, name: 'Reading Secret', visibility: 'inviteOnly' });
+  await seedLeague(d, 'old', { adminDid: OFFICIAL_LEAGUE_CREATOR_DID, name: 'Old reading', startsAt: '2020-01-06T00:00:00.000Z' });
   const ids = async (o: db.OpenLeagueQuery) => (await db.listOpenLeagues(d, o)).map((l) => l.id);
   assert.deepEqual(await ids({ endsAfter: '2026-01-01T00:00:00.000Z' }), ['move', 'read', 'run']);
   assert.deepEqual(await ids({ q: 'READ', endsAfter: '2026-01-01T00:00:00.000Z' }), ['read']);
@@ -83,7 +84,7 @@ test('open-league search: q, duration, exclusion of mine and of invite-only', as
   assert.deepEqual(await ids({ q: '100%_' }), ['run']); // LIKE wildcards are escaped
   assert.deepEqual(await ids({ q: '%' }), ['run']);
   assert.deepEqual(await ids({ q: "x' OR 1=1 --" }), []);
-  assert.deepEqual(await ids({ q: 'read', excludeMemberDid: ALICE }), []); // alice admins them all
+  assert.deepEqual(await ids({ q: 'read', excludeMemberDid: OFFICIAL_LEAGUE_CREATOR_DID }), []); // alice admins them all
   assert.deepEqual(await ids({ q: 'miles', excludeMemberDid: BOB }), ['run']);
 });
 

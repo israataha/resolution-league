@@ -11,10 +11,10 @@ async function json(path: string, headers = alice.headers, body?: unknown, metho
   const r = await t.app.request(path, { method, headers, ...(body === undefined ? {} : { body: JSON.stringify(body) }) });
   return { status: r.status, body: await r.json() as any };
 }
-const created = await json('/leagues', alice.headers, { name: 'Demo', description: '', duration: 'month', startsAt: '2027-01-04T00:00:00.000Z', mode: 'ownGoals', visibility: 'open' });
+const created = await json('/leagues', alice.headers, { name: 'Demo', description: '', duration: 'month', startsAt: '2027-01-04T00:00:00.000Z', mode: 'ownGoals', visibility: 'inviteOnly' });
 assert.equal(created.status, 201, JSON.stringify(created.body));
 const leagueId = created.body.id;
-assert.equal((await json(`/leagues/${leagueId}/join`, bob.headers, {})).status, 200);
+assert.equal((await json(`/invites/${new URL(created.body.inviteUrl).pathname.split('/').pop()}/join`, bob.headers, {})).status, 200);
 assert.equal((await json('/me/goals', alice.headers, { period: 'weekly', text: 'No privacy flag' })).status, 400);
 assert.equal((await json('/me/goals', outsider.headers, { period: 'weekly', text: 'No access', private: false, leagueId })).status, 403);
 const first = await json('/me/goals', alice.headers, { period: 'weekly', text: 'Walk daily', private: false, leagueId });

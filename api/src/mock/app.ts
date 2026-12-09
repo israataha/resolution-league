@@ -1,3 +1,4 @@
+import { OFFICIAL_LEAGUE_CREATOR_DID } from '../league-policy';
 // Mock implementation of every route in src/contract.ts, backed by src/mock/data.ts.
 // Swap these handlers for Spaces-backed ones one route at a time.
 
@@ -8,6 +9,7 @@ import type * as C from '../contract';
 import * as D from './data';
 import * as R from '../rounds';
 
+let nextLeagueNumber = 1;
 const app = new Hono();
 app.use('*', cors());
 
@@ -16,10 +18,11 @@ app.use('*', cors());
 const err = (c: Context, status: 400 | 401 | 403 | 404 | 409, error: C.ApiError['error'], message: string) =>
   c.json<C.ApiError>({ error, message }, status);
 
-/** Any bearer token signs you in as the sample user. */
+/** Rehearsal tokens identify a fixture. Other mock tokens keep the default sample identity. */
 function viewer(c: Context): string | null {
   const auth = c.req.header('authorization') ?? '';
-  return auth.startsWith('Bearer ') && auth.length > 7 ? D.ME_DID : null;
+  if (!auth.startsWith('Bearer ') || auth.length <= 7) return null;
+  return D.demoPeople.find(actor => auth === `Bearer mock-session:${actor.handle}`)?.did ?? D.ME_DID;
 }
 
 const ACTOR_URI = (did: string, col: string, rkey: string) => `at://${did}/com.resolutionleague.${col}/${rkey}`;
@@ -121,6 +124,7 @@ function summary(l: D.MockLeague, me: string): C.LeagueSummary {
   return {
     id: l.id,
     name: l.name,
+    icon: l.icon,
     duration: l.duration,
     mode: l.mode,
     theme: l.theme,
@@ -137,7 +141,9 @@ async function readCheckinForm(c: Context) {
   const ct = c.req.header('content-type') ?? '';
   if (ct.includes('application/json')) {
     const b = await c.req.json<Record<string, unknown>>();
-    return { fields: b, imageCount: 0 };
+    const count = b.mockImageCount;
+    const imageCount = typeof count === 'number' && Number.isInteger(count) && count >= 0 && count <= 4 ? count : 0;
+    return { fields: b, imageCount };
   }
   const form = await c.req.parseBody({ all: true });
   const imgs = form['images'];
@@ -147,6 +153,12 @@ async function readCheckinForm(c: Context) {
     fields: { ...form, links: Array.isArray(links) ? links : links ? [links] : [] } as Record<string, unknown>,
     imageCount,
   };
+}
+
+function checkinProof(fields: Record<string, unknown>, imageCount: number) {
+  const text = typeof fields.text === 'string' ? fields.text.trim() : '';
+  const links = Array.isArray(fields.links) ? fields.links.filter((link): link is string => typeof link === 'string' && !!link.trim()) : [];
+  return text || links.length || imageCount ? { text, links } : null;
 }
 
 const MOODS = ['onTrack', 'mixed', 'offTrack'] as const;
@@ -159,13 +171,16 @@ app.post('/auth/login', async (c) => {
   if (!body?.handle || !body.redirectUri) return err(c, 400, 'invalid_request', 'handle and redirectUri are required');
   const url = new URL('/auth/callback', c.req.url);
   url.searchParams.set('redirect', body.redirectUri);
+  const demo = D.demoPeople.find(actor => actor.handle === String(body.handle).trim().toLowerCase().replace(/^@/, ''));
+  if (demo) url.searchParams.set('demo', demo.handle);
   return c.json<C.LoginResponse>({ authorizeUrl: url.toString() });
 });
 
 app.get('/auth/callback', (c) => {
   const redirect = c.req.query('redirect') ?? 'resolutionleague://auth';
   const to = new URL(redirect);
-  to.searchParams.set('token', 'mock-session-token');
+  const demo = D.demoPeople.find(actor => actor.handle === c.req.query('demo'));
+  to.searchParams.set('token', demo ? `mock-session:${demo.handle}` : 'mock-session-token');
   return c.redirect(to.toString(), 302);
 });
 
@@ -197,7 +212,7 @@ app.get('/leagues/open', (c) => {
   const duration = c.req.query('duration') as C.Duration | undefined;
   const list = D.leagues.filter(
     (l) =>
-      l.visibility === 'open' &&
+      l.visibility === 'open' && l.admin === OFFICIAL_LEAGUE_CREATOR_DID &&
       !l.members.includes(me) &&
       !isFinished(l) &&
       (!duration || l.duration === duration) &&
@@ -207,6 +222,7 @@ app.get('/leagues/open', (c) => {
     list.map((l) => ({
       id: l.id,
       name: l.name,
+      icon: l.icon,
       duration: l.duration,
       mode: l.mode,
       theme: l.theme,
@@ -221,21 +237,31 @@ app.get('/themes', (c) => c.json<C.ListThemesResponse>(D.themes));
 app.post('/leagues', async (c) => {
   const me = viewer(c)!;
   const b = await c.req.json<C.CreateLeagueRequest>().catch(() => null);
-  if (!b?.name || !b.duration || !b.mode || !b.visibility || !b.startsAt)
-    return err(c, 400, 'invalid_request', 'name, duration, mode, visibility and startsAt are required');
+  if (typeof b?.name !== 'string' || !b.name.trim() || typeof b.description !== 'string')
+    return err(c, 400, 'invalid_request', 'A league name and description field are required.');
+  if (!['month', 'quarter', 'annual'].includes(b.duration) || !['theme', 'ownGoals'].includes(b.mode) || !['inviteOnly', 'open'].includes(b.visibility))
+    return err(c, 400, 'invalid_request', 'Unknown duration, goal mode or visibility.');
+  if (b.icon !== undefined && (typeof b.icon !== 'string' || !b.icon.trim() || new TextEncoder().encode(b.icon.trim()).length > 64))
+    return err(c, 400, 'invalid_request', 'An icon must be nonempty and at most 64 bytes.');
+  const start = Date.parse(b.startsAt);
+  if (!/^\d{4}-\d\d-\d\dT.*(?:Z|[+-]\d\d:\d\d)$/.test(b.startsAt) || !Number.isFinite(start) || start + D.roundCountFor[b.duration] * R.WEEK <= D.NOW)
+    return err(c, 400, 'invalid_request', 'Use a timestamp with a timezone for a league that has not ended.');
+  if (b.mode === 'ownGoals' && b.themeId !== undefined) return err(c, 400, 'invalid_request', 'An own-goals league does not have a themeId.');
+  if (b.visibility === 'open' && me !== OFFICIAL_LEAGUE_CREATOR_DID) return err(c, 403, 'forbidden', 'Only the official league creator can create open leagues.');
   const theme = b.themeId ? D.themes.find((t) => t.id === b.themeId) : undefined;
   if (b.mode === 'theme' && !theme) return err(c, 400, 'invalid_request', 'themeId must be one of GET /themes');
-  const id = `l${Date.now().toString(36)}`;
+  const id = `l${Date.now().toString(36)}-${nextLeagueNumber++}`;
   D.leagues.push({
     id,
-    name: b.name,
-    description: b.description ?? '',
+    name: b.name.trim(),
+    description: b.description.trim(),
+    icon: b.icon?.trim(),
     duration: b.duration,
     mode: b.mode,
     theme,
     sharedGoal: theme?.sharedGoal,
     visibility: b.visibility,
-    startsAt: Date.parse(b.startsAt),
+    startsAt: start,
     admin: me,
     members: [me],
   });
@@ -248,7 +274,7 @@ app.get('/leagues/:id', (c) => {
   const me = viewer(c)!;
   const l = leagueById(c.req.param('id'));
   if (!l) return err(c, 404, 'not_found', 'No such league');
-  if (!l.members.includes(me) && l.visibility !== 'open') return err(c, 403, 'forbidden', 'Not a member');
+  if (!l.members.includes(me)) return err(c, 403, 'forbidden', 'Not a member');
   const cur = D.currentRoundN(l);
   const leagueGoal =
     currentGoal(me, l.id, 'annual') ?? currentGoal(me, l.id, 'quarterly') ?? currentGoal(me, l.id, 'monthly');
@@ -258,6 +284,7 @@ app.get('/leagues/:id', (c) => {
     id: l.id,
     uri: ACTOR_URI(l.admin, 'league', l.id),
     name: l.name,
+    icon: l.icon,
     description: l.description,
     duration: l.duration,
     mode: l.mode,
@@ -292,7 +319,7 @@ function join(c: Context, l: D.MockLeague, me: string) {
 app.post('/leagues/:id/join', (c) => {
   const l = leagueById(c.req.param('id'));
   if (!l) return err(c, 404, 'not_found', 'No such league');
-  if (l.visibility !== 'open') return err(c, 403, 'forbidden', 'This league is invite-only');
+  if (l.visibility !== 'open' || l.admin !== OFFICIAL_LEAGUE_CREATOR_DID) return err(c, 403, 'forbidden', 'This league is invite-only');
   return join(c, l, viewer(c)!);
 });
 
@@ -318,6 +345,7 @@ app.get('/invites/:code', (c) => {
     league: {
       id: l.id,
       name: l.name,
+      icon: l.icon,
       duration: l.duration,
       mode: l.mode,
       theme: l.theme,
@@ -417,7 +445,8 @@ app.post('/leagues/:id/rounds/:n/checkin', async (c) => {
   if (roundCheckins(l.id, n).some((x) => x.author === me)) return err(c, 409, 'conflict', 'Already checked in this round');
   const { fields, imageCount } = await readCheckinForm(c);
   const goalId = String(fields.goalId ?? currentGoal(me, l.id, 'weekly')?.id ?? '');
-  if (!fields.text) return err(c, 400, 'invalid_request', 'text is required');
+  const proof = checkinProof(fields, imageCount);
+  if (!proof) return err(c, 400, 'invalid_request', 'Add text, a link, or a photo.');
   const x: D.MockCheckin = {
     id: D.nextCheckinId(),
     author: me,
@@ -426,8 +455,7 @@ app.post('/leagues/:id/rounds/:n/checkin', async (c) => {
     round: n,
     goalId,
     mood: asMood(fields.mood),
-    text: String(fields.text),
-    links: (fields.links as string[] | undefined) ?? [],
+    ...proof,
     images: Array.from({ length: imageCount }, (_, i) => `/mock-images/${i % 4}.svg`),
     createdAt: Date.now(),
   };
@@ -573,15 +601,15 @@ app.post('/me/checkins', async (c) => {
   if (period !== 'monthly' && period !== 'quarterly') return err(c, 400, 'invalid_request', 'period must be monthly or quarterly');
   const g = D.goals.find((x) => x.id === fields.goalId && x.owner === me);
   if (!g) return err(c, 400, 'invalid_request', 'goalId must be one of your goals');
-  if (!fields.text) return err(c, 400, 'invalid_request', 'text is required');
+  const proof = checkinProof(fields, imageCount);
+  if (!proof) return err(c, 400, 'invalid_request', 'Add text, a link, or a photo.');
   const x: D.MockCheckin = {
     id: D.nextCheckinId(),
     author: me,
     period,
     goalId: g.id,
     mood: asMood(fields.mood),
-    text: String(fields.text),
-    links: (fields.links as string[] | undefined) ?? [],
+    ...proof,
     images: Array.from({ length: imageCount }, (_, i) => `/mock-images/${i % 4}.svg`),
     createdAt: Date.now(),
   };
@@ -628,6 +656,7 @@ app.get('/profiles/:did', (c) => {
       return {
         id: l.id,
         name: l.name,
+        icon: l.icon,
         status: finished ? ('finished' as const) : ('active' as const),
         round: finished ? undefined : { n: cur, of: D.roundCountFor[l.duration] },
         finalRank: finished ? standings(l).rows.find((x) => x.actor.did === did)?.rank : undefined,

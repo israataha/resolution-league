@@ -31,7 +31,8 @@ export default function RoundsScreen() {
   if (rounds.isError) return <Screen header={header}><ErrorState error={rounds.error} onRetry={rounds.refetch} /></Screen>;
 
   const all = rounds.data;
-  const current = league.data?.round.n ?? all.find((r) => r.status === 'checkin')?.n ?? 1;
+  const current = all.filter(r => r.status !== 'upcoming').length;
+  const progress = all.length ? current / all.length : 0;
   const firstUpcoming = all.findIndex((r) => r.status === 'upcoming');
   const cut = showAll || firstUpcoming < 0 ? all.length : Math.min(all.length, firstUpcoming + UPCOMING_PREVIEW);
   const hidden = all.slice(cut);
@@ -39,7 +40,7 @@ export default function RoundsScreen() {
   return (
     <Screen header={header} refreshing={rounds.isRefetching} onRefresh={rounds.refetch}>
       <View style={styles.progress}>
-        <ProgressBar value={current / all.length} label={`${Math.round((current / all.length) * 100)}% through the league`} />
+        <ProgressBar value={progress} label={`${Math.round(progress * 100)}% through the league`} />
         <Body weight="bold" size={14}>
           {current} of {all.length}
         </Body>

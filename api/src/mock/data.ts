@@ -1,3 +1,4 @@
+import { OFFICIAL_LEAGUE_CREATOR_DID } from '../league-policy';
 // In-memory sample data for the mock API. It matches the screen mockups.
 // State lives in module memory, so it resets when the Worker restarts.
 
@@ -41,6 +42,20 @@ export const people: Record<string, Actor> = {
   'did:plc:mocklee0000000000000000': actor('Lee', 'did:plc:mocklee0000000000000000'),
 };
 const [YOU, ALEX, PRIYA, SAM, JORDAN, LEE] = Object.keys(people);
+people[OFFICIAL_LEAGUE_CREATOR_DID] = {
+  did: OFFICIAL_LEAGUE_CREATOR_DID, handle: 'resolutionleague.com', displayName: 'Resolution League',
+};
+
+// These handles resolve only in the local rehearsal. The mock still accepts any
+// other handle as the original sample user.
+const demoActor = (name: string): Actor => ({
+  did: `did:plc:mockdemo${name.toLowerCase()}`,
+  displayName: name,
+  handle: `${name.toLowerCase()}.demo.test`,
+});
+export const demoPeople = ['Brittany', 'Israa', 'Carter'].map(demoActor);
+const [brittany, israa, carter] = demoPeople;
+for (const actor of demoPeople) people[actor.did] = actor;
 
 // ---------- themes ----------
 
@@ -57,6 +72,7 @@ export interface MockLeague {
   id: string;
   name: string;
   description: string;
+  icon?: string;
   duration: Duration;
   mode: LeagueMode;
   theme?: Theme;
@@ -114,8 +130,8 @@ export const leagues: MockLeague[] = [
     sharedGoal: 'Read 4 books this quarter',
     visibility: 'open',
     startsAt: MONDAY + 21 * DAY,
-    admin: PRIYA,
-    members: [PRIYA, SAM],
+    admin: OFFICIAL_LEAGUE_CREATOR_DID,
+    members: [OFFICIAL_LEAGUE_CREATOR_DID, PRIYA, SAM],
   },
   {
     id: 'moveeveryday',
@@ -127,8 +143,8 @@ export const leagues: MockLeague[] = [
     sharedGoal: 'Move for 30 minutes every day',
     visibility: 'open',
     startsAt: MONDAY + 14 * DAY,
-    admin: JORDAN,
-    members: [JORDAN, LEE],
+    admin: OFFICIAL_LEAGUE_CREATOR_DID,
+    members: [OFFICIAL_LEAGUE_CREATOR_DID, JORDAN, LEE],
   },
   {
     id: 'words500',
@@ -140,8 +156,8 @@ export const leagues: MockLeague[] = [
     sharedGoal: 'Write 500 words a day',
     visibility: 'open',
     startsAt: MONDAY + 14 * DAY,
-    admin: LEE,
-    members: [LEE],
+    admin: OFFICIAL_LEAGUE_CREATOR_DID,
+    members: [OFFICIAL_LEAGUE_CREATOR_DID, LEE],
   },
   {
     id: 'big2027',
@@ -151,8 +167,8 @@ export const leagues: MockLeague[] = [
     mode: 'ownGoals',
     visibility: 'open',
     startsAt: MONDAY + 21 * DAY,
-    admin: ALEX,
-    members: [ALEX],
+    admin: OFFICIAL_LEAGUE_CREATOR_DID,
+    members: [OFFICIAL_LEAGUE_CREATOR_DID, ALEX],
   },
   // A finished league, for the profile
   {
@@ -355,3 +371,48 @@ export const awards: MockAward[] = [
 ];
 let awardSeq = 100;
 export const nextAwardId = () => `a${++awardSeq}`;
+
+// A two-device rehearsal: Brittany hosts an upcoming league, Israa has an
+// outstanding check-in and can also open the finished league from Profile.
+leagues.push({
+  id: 'demo-trail', name: 'Trail Club', description: 'Get outside together next week.',
+  duration: 'month', mode: 'ownGoals', visibility: 'inviteOnly',
+  startsAt: MONDAY + 7 * DAY, admin: brittany.did, members: [brittany.did, SAM],
+}, {
+  id: 'demo-books', name: 'The Lunch Break Book Club', description: 'Make time to read at lunch.',
+  duration: 'month', mode: 'theme', visibility: 'inviteOnly', theme: theme('reading'),
+  sharedGoal: 'Read during three lunch breaks each week', startsAt: MONDAY,
+  admin: PRIYA, members: [israa.did, PRIYA, ALEX, LEE],
+}, {
+  id: 'demo-walks', name: 'The Four-Week Walking Club', description: 'A month of lunchtime walks.',
+  duration: 'month', mode: 'theme', visibility: 'inviteOnly', theme: theme('fitness'),
+  sharedGoal: 'Walk outside for twenty minutes', startsAt: MONDAY - 42 * DAY,
+  admin: carter.did, members: [carter.did, israa.did, PRIYA, ALEX],
+});
+invites.push({ code: 'demo-trail', leagueId: 'demo-trail', createdBy: brittany.did });
+
+function demoWeeklyGoal(owner: string, leagueId: string, text: string, startsAt: number) {
+  goals.push({ id: `${leagueId}-${owner}`, owner, leagueId, period: 'weekly', text, startsAt });
+}
+for (const reader of [israa, people[PRIYA], people[ALEX], people[LEE]]) {
+  demoWeeklyGoal(reader.did, 'demo-books', 'Read 50 pages over lunch', MONDAY);
+}
+seedCheckins('demo-books', 1, [PRIYA, ALEX]);
+for (const entry of checkins.filter(c => c.leagueId === 'demo-books')) {
+  entry.createdAt = NOW - 3600000;
+  entry.text = 'Finished two chapters on my lunch break.';
+}
+
+const walkers = [carter.did, israa.did, PRIYA, ALEX];
+for (const walker of walkers) {
+  demoWeeklyGoal(walker, 'demo-walks', 'Take three lunchtime walks', MONDAY - 42 * DAY);
+}
+for (const n of [1, 2, 3, 4]) {
+  seedCheckins('demo-walks', n, walkers);
+  seedBallots('demo-walks', n, [carter.did, israa.did, PRIYA]);
+}
+awards.push({
+  id: 'demo-walks-award', leagueId: 'demo-walks', subject: carter.did,
+  title: 'Four-week streak', description: 'Shared a walk every week of the league.',
+  awardedAt: MONDAY - 13 * DAY,
+});

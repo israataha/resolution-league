@@ -20,6 +20,19 @@ Real mode needs an atproto account and PDS with the Spaces APIs. The local OAuth
 
 `npm test` runs the mock smoke test, OAuth flow, pure round rules, D1 repositories, app wiring, Space records/credentials, league routes, goal/check-in/photo routes, round/voting routes, award/profile routes and the annual-league query-budget regression. Tests use in-memory SQLite and fake PDS calls; they do not change real accounts. `npm run verify:deploy -- <origin>` checks a deployed API and starts OAuth authorization without completing sign-in.
 
+## Rehearse three league states on two simulators
+
+From the repository root, run `EXPO_PUBLIC_API_URL='' npx expo start --clear` and open the app on both simulators. This selects the in-app mock. On the sign-in screen, enter the handle below and continue. Each device keeps its own session.
+
+| Simulator | Rehearsal handle | What to show |
+| --- | --- | --- |
+| 1 | `brittany.demo.test` | Open **Trail Club** on Home. Brittany is the host. Week one starts next Monday. |
+| 2 | `israa.demo.test` | Open **The Lunch Break Book Club** on Home, then **Do weekly check-in**. Two members have submitted. Enter a reflection and submit Israa's check-in. |
+| 2, same session | `israa.demo.test` | Open **Profile → The Four-Week Walking Club → Standings**. All four rounds have closed and the profile shows Israa's final rank. |
+| Optional third account | `carter.demo.test` | Sign out from Profile, sign in as Carter and open **Profile** for the Four-week streak award and the finished league. |
+
+The sample clock stays at Tuesday noon UTC of the current week. Reload the app to reset that simulator's fixture data after making changes. Each simulator has its own in-memory records. For a cross-device demo of one person seeing another's new check-in, use the real API and real demo accounts.
+
 ## Frontend integration
 
 Set the frontend environment variable and restart Expo:

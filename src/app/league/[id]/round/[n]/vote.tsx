@@ -1,3 +1,4 @@
+import { CardGrid } from '@/components/web/CardGrid';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
@@ -114,9 +115,9 @@ export default function VoteScreen() {
           Pick your 1st, 2nd and 3rd. Votes stay hidden until voting closes.
         </Body>
       </View>
-      {entries.map((c) => (
+      <CardGrid>{entries.map((c) => (
         <Entry key={c.id} checkin={c} picks={picks} onPick={(p) => pick(c.id, p)} />
-      ))}
+      ))}</CardGrid>
     </Screen>
   );
 }

@@ -1,12 +1,15 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { router } from 'expo-router';
 import * as Linking from 'expo-linking';
 import * as WebBrowser from 'expo-web-browser';
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 
 import { api, ApiRequestError } from '@/api/client';
 import type { Actor } from '@/api/contract';
-import { getToken, setToken } from '@/api/session';
+import { getToken, setToken, loginStorage } from '@/api/session';
 import { send, USE_IN_APP_MOCK } from '@/api/transport';
+
+import { loginReturn, type LoginDestination } from './login-return';
 
 WebBrowser.maybeCompleteAuthSession();
 
@@ -25,7 +28,9 @@ type Session = {
   isLoading: boolean;
   /** Set when signed in. Their DID is how screens know which rows are "you". */
   actor: Actor | null;
-  signIn: (handle: string) => Promise<void>;
+  finishLogin: (token: string) => Promise<LoginDestination>;
+  pendingDestination: () => Promise<LoginDestination | null>;
+  signIn: (handle: string, next?: unknown) => Promise<void>;
   signOut: () => Promise<void>;
 };
 
@@ -105,18 +110,22 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     };
   }, []);
 
-  const signIn = useCallback(async (handle: string) => {
-    const token = await authorize(handle.trim().replace(/^@/, ''));
-    await setToken(token);
-    try {
-      const me = await api.me();
-      queryClient.clear();
-      setActor(me);
-    } catch (e) {
-      await setToken(null);
-      throw e;
+  const flow = useMemo(() => loginReturn(loginStorage, async (token, account) => {
+    const me = await api.me(token);
+    if (!USE_IN_APP_MOCK && me.did !== account && me.handle.toLowerCase() !== account.toLowerCase()) {
+      throw new Error('Sign in with the account you selected.');
     }
-  }, []);
+    await setToken(token);
+    queryClient.clear();
+    setActor(me);
+  }), []);
+
+  const signIn = useCallback(async (handle: string, next?: unknown) => {
+    const account = handle.trim().replace(/^@/, '');
+    await flow.begin(account, next);
+    const token = await authorize(account);
+    router.replace(await flow.finish(token));
+  }, [flow]);
 
   const signOut = useCallback(async () => {
     try {
@@ -124,12 +133,13 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     } catch {
       // Offline: the local token is removed anyway.
     }
+    await flow.clear();
     await setToken(null);
     queryClient.clear();
     setActor(null);
-  }, []);
+  }, [flow]);
 
-  const value = useMemo(() => ({ isLoading, actor, signIn, signOut }), [isLoading, actor, signIn, signOut]);
+  const value = useMemo(() => ({ isLoading, actor, signIn, signOut, finishLogin: flow.finish, pendingDestination: flow.pending }), [isLoading, actor, signIn, signOut, flow]);
   return (
     <QueryClientProvider client={queryClient}>
       <SessionContext.Provider value={value}>{children}</SessionContext.Provider>

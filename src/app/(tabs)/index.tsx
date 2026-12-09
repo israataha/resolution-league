@@ -1,3 +1,5 @@
+import { CardGrid } from '@/components/web/CardGrid';
+import { useDesktop } from '@/components/web/useDesktop';
 import { Link, router } from 'expo-router';
 import { StyleSheet, View } from 'react-native';
 
@@ -10,6 +12,7 @@ import { Body, Heading } from '@/components/ui/Text';
 import { brand } from '@/theme/brand';
 
 export default function HomeScreen() {
+  const desktop = useDesktop();
   const mine = useMyLeagues();
   const open = useOpenLeagues({});
   const refresh = () => {
@@ -19,7 +22,7 @@ export default function HomeScreen() {
 
   return (
     <Screen
-      header={
+      header={!desktop &&
         <View style={styles.header}>
           <View style={styles.brand}>
             <BrandMark size={40} />
@@ -32,20 +35,22 @@ export default function HomeScreen() {
       }
       refreshing={mine.isRefetching}
       onRefresh={refresh}>
-      <Heading accessibilityRole="header">My leagues</Heading>
+      <View style={styles.sectionRow}><Heading accessibilityRole="header">My leagues</Heading>
+        <Button title="Start a league" variant="secondary" icon="plus" onPress={() => router.push('/start-league')} />
+      </View>
       {mine.isPending ? (
         <LoadingState />
       ) : mine.isError ? (
         <ErrorState error={mine.error} onRetry={mine.refetch} />
       ) : mine.data.length === 0 ? (
-        <EmptyState
-          art="friends"
-          title="No leagues yet"
-          message="Join an open league, or ask a friend for an invite link."
-          action={<Button title="Find a league" onPress={() => router.push('/find-leagues')} />}
-        />
+        open.isPending ? <LoadingState /> : open.isError ? <ErrorState error={open.error} onRetry={open.refetch} /> :
+        open.data.length ? <Body>Choose an open league below to join your first league.</Body> : (
+          <EmptyState art="friends" title="No open leagues right now"
+            message="Ask a friend for an invite link, or check back for an open league."
+            action={<Button title="Check again" onPress={refresh} />} />
+        )
       ) : (
-        mine.data.map((l) => <MyLeagueCard key={l.id} league={l} />)
+        <CardGrid>{mine.data.map((l) => <MyLeagueCard key={l.id} league={l} />)}</CardGrid>
       )}
 
       {open.data?.length ? (
@@ -58,9 +63,9 @@ export default function HomeScreen() {
               </Body>
             </Link>
           </View>
-          {open.data.slice(0, 2).map((l) => (
+          <CardGrid>{(mine.data?.length === 0 ? open.data : open.data.slice(0, desktop ? 3 : 2)).map((l) => (
             <OpenLeagueCard key={l.id} league={l} compact />
-          ))}
+          ))}</CardGrid>
         </>
       ) : null}
     </Screen>

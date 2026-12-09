@@ -1,3 +1,5 @@
+import { useDesktop } from '@/components/web/useDesktop';
+import { LeagueOverview } from '@/components/web/LeagueOverview';
 import { router, useLocalSearchParams } from 'expo-router';
 import { StyleSheet, View } from 'react-native';
 
@@ -10,11 +12,12 @@ import { IconTile, leagueIconName } from '@/components/ui/LeagueIcon';
 import { Button, Card, Pill, ProgressBar } from '@/components/ui/primitives';
 import { ErrorState, LoadingState, Screen, ScreenHeader } from '@/components/ui/Screen';
 import { Body, Heading, Label } from '@/components/ui/Text';
-import { dayTime, durationLabel } from '@/lib/format';
+import { dayTime, durationLabel, leagueProgress, shortDate, weekLabel } from '@/lib/format';
 
 export default function LeagueScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const league = useLeague(id);
+  const desktop = useDesktop();
 
   if (league.isPending) return <Screen header={<ScreenHeader title="League" />}><LoadingState /></Screen>;
   if (league.isError)
@@ -25,26 +28,10 @@ export default function LeagueScreen() {
     );
 
   const l = league.data;
-  const kind = l.theme ? `${l.theme.name} theme` : 'Own goals';
-  return (
-    <Screen
-      header={
-        <View>
-          <ScreenHeader
-            title={l.name}
-            subtitle={`${durationLabel[l.duration]} · ${kind} · Week ${l.round.n} of ${l.round.of}`}
-            leading={<IconTile name={leagueIconName(l)} size={48} />}
-          />
-          <View style={styles.progress}>
-            <ProgressBar value={l.round.n / l.round.of} label={`${Math.round((l.round.n / l.round.of) * 100)}% through the league`} />
-          </View>
-        </View>
-      }
-      refreshing={league.isRefetching}
-      onRefresh={league.refetch}>
+  const content = <>
       <MyWeekCard league={l} />
 
-      <View style={styles.twoUp}>
+      {!desktop && <View style={styles.twoUp}>
         <Button title="Rounds" variant="secondary" icon="plan" style={{ flex: 1 }} onPress={() => router.push(`/league/${l.id}/rounds`)} />
         <Button
           title="Standings"
@@ -53,7 +40,7 @@ export default function LeagueScreen() {
           style={{ flex: 1 }}
           onPress={() => router.push(`/league/${l.id}/standings`)}
         />
-      </View>
+      </View>}
 
       <View style={styles.sectionRow}>
         <Heading accessibilityRole="header">This week</Heading>
@@ -62,6 +49,29 @@ export default function LeagueScreen() {
         </Body>
       </View>
       <Members league={l} />
+      {l.isAdmin ? (
+        <Button title="Give an award" icon="medal" variant="secondary" onPress={() => router.push(`/league/${l.id}/give-award`)} />
+      ) : null}
+  </>;
+  const progress = leagueProgress(l.round);
+  const kind = l.theme ? `${l.theme.name} theme` : 'Own goals';
+  return (
+    <Screen
+      header={
+        <View>
+          <ScreenHeader
+            title={l.name}
+            subtitle={`${durationLabel[l.duration]} · ${kind} · ${weekLabel(l.round)}`}
+            leading={<IconTile name={leagueIconName(l)} size={48} />}
+          />
+          <View style={styles.progress}>
+            <ProgressBar value={progress} label={`${Math.round(progress * 100)}% through the league`} />
+          </View>
+        </View>
+      }
+      refreshing={league.isRefetching}
+      onRefresh={league.refetch}>
+      {desktop ? <LeagueOverview id={id} current={l.round.n}>{content}</LeagueOverview> : content}
     </Screen>
   );
 }
@@ -97,7 +107,7 @@ function LeagueCta({ league: l, hasWeeklyGoal }: { league: LeagueDetail; hasWeek
   if (l.round.status === 'upcoming') {
     return (
       <Body size={13} muted style={styles.center}>
-        Week {l.round.n} starts {dayTime(l.round.startsAt)}
+        Week {l.round.n} starts {shortDate(l.round.startsAt)}
       </Body>
     );
   }

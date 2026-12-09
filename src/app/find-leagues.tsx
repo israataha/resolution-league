@@ -1,3 +1,4 @@
+import { router } from 'expo-router';
 import { useState } from 'react';
 import { StyleSheet, TextInput, View } from 'react-native';
 
@@ -50,7 +51,7 @@ export default function FindLeaguesScreen() {
       ) : (
         open.data.map((l) => <OpenLeagueCard key={l.id} league={l} />)
       )}
-      <Button title="+ Start a league (coming soon)" variant="secondary" disabled />
+      <Button title="Start a league" icon="plus" variant="secondary" onPress={() => router.push('/start-league')} />
     </Screen>
   );
 }

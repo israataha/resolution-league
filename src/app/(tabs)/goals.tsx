@@ -1,3 +1,4 @@
+import { CardGrid } from '@/components/web/CardGrid';
 import { router } from 'expo-router';
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
@@ -50,9 +51,9 @@ export default function GoalsScreen() {
         <ErrorState error={goals.error} onRetry={goals.refetch} />
       ) : (
         <>
-          {d!.goals.map((item) => (
+          <CardGrid>{d!.goals.map((item) => (
             <LeagueGoalCard key={item.goal.id} item={item} period={period} />
-          ))}
+          ))}</CardGrid>
           {d!.goals.length === 0 && d!.private.length === 0 ? (
             <EmptyState
               title={`No ${periods.find((p) => p.value === period)!.label.toLowerCase()} goals yet`}

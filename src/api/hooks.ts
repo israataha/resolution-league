@@ -6,7 +6,7 @@ import type * as C from './contract';
 // One hook per screen's data. Writes refresh everything afterwards: a check-in or a
 // vote changes Home, the league, rounds, goals and standings all at once.
 
-export const useMyLeagues = () => useQuery({ queryKey: ['leagues'], queryFn: api.myLeagues });
+export const useMyLeagues = (enabled = true) => useQuery({ enabled, queryKey: ['leagues'], queryFn: api.myLeagues });
 
 export const useOpenLeagues = (p: { q?: string; duration?: C.Duration }) =>
   useQuery({ queryKey: ['leagues', 'open', p], queryFn: () => api.openLeagues(p), placeholderData: (prev) => prev });
@@ -35,6 +35,8 @@ function useWrite<A, R>(fn: (a: A) => Promise<R>) {
   return useMutation({ mutationFn: fn, onSuccess: () => qc.invalidateQueries() });
 }
 
+export const useThemes = (enabled: boolean) => useQuery({ queryKey: ['themes'], queryFn: api.themes, enabled });
+export const useCreateLeague = () => useWrite(api.createLeague);
 export const useJoin = () => useWrite((id: string) => api.join(id));
 export const useJoinByInvite = () => useWrite((code: string) => api.joinByInvite(code));
 export const useCheckin = () =>
@@ -42,3 +44,5 @@ export const useCheckin = () =>
 export const useVote = () =>
   useWrite((a: { leagueId: string; n: number; ballot: C.Ballot }) => api.vote(a.leagueId, a.n, a.ballot));
 export const useCreateGoal = () => useWrite((b: C.CreateGoalRequest) => api.createGoal(b));
+export const useCreateAward = () =>
+  useWrite((a: { leagueId: string; input: C.CreateAwardRequest }) => api.createAward(a.leagueId, a.input));

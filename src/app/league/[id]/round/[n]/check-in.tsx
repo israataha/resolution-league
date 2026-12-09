@@ -1,3 +1,5 @@
+import { WebCheckIn } from '@/components/web/WebCheckIn';
+import { useDesktop } from '@/components/web/useDesktop';
 import * as ImagePicker from 'expo-image-picker';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
@@ -23,6 +25,7 @@ const looksLikeUrl = (s: string) => /^https?:\/\/\S+\.\S+/.test(s.trim());
 
 export default function CheckInScreen() {
   const { id, n } = useLocalSearchParams<{ id: string; n: string }>();
+  const desktop = useDesktop();
   const round = Number(n);
   const league = useLeague(id);
   const checkin = useCheckin();
@@ -57,6 +60,7 @@ export default function CheckInScreen() {
     const picked = res.assets.map((a, i) => ({
       uri: a.uri,
       name: a.fileName ?? `proof-${Date.now()}-${i}.jpg`,
+      file: a.file,
       type: a.mimeType ?? 'image/jpeg',
     }));
     setPhotos((p) => [...p, ...picked].slice(0, 4));
@@ -80,6 +84,12 @@ export default function CheckInScreen() {
       },
     );
   }
+
+  if (desktop) return (
+    <WebCheckIn league={league.data} mood={mood} setMood={setMood} link={link} setLink={setLink}
+      text={text} setText={setText} photos={photos} setPhotos={setPhotos} error={error}
+      busy={checkin.isPending} ready={!!ready} submit={submit} />
+  );
 
   return (
     <Screen

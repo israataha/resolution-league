@@ -22,6 +22,34 @@ const cb = await app.request(new URL(login.json.authorizeUrl).pathname + new URL
 expect('GET /auth/callback redirects with token', cb.status === 302 && (cb.headers.get('location') ?? '').includes('token='));
 expect('401 without token', (await call('GET', '/leagues', undefined, {})).status === 401);
 
+// Exercise the same login and callback as Expo so simultaneous devices retain distinct viewers.
+async function demoSession(handle: string) {
+  const login = await call('POST', '/auth/login', { handle, redirectUri: 'resolutionleague://auth' });
+  const callback = await app.request(login.json.authorizeUrl);
+  const token = new URL(callback.headers.get('location')!).searchParams.get('token');
+  return { ...H, authorization: `Bearer ${token}` };
+}
+const brittany = await demoSession('brittany.demo.test');
+const israa = await demoSession('israa.demo.test');
+const carter = await demoSession('carter.demo.test');
+const getAs = async (headers: typeof H, path: string) => (await call('GET', path, undefined, headers)).json;
+const host = await getAs(brittany, '/me');
+const upcoming = await getAs(brittany, '/leagues');
+expect('Brittany hosts an upcoming league', host.displayName === 'Brittany' && upcoming.length === 1 && upcoming[0].round.status === 'upcoming');
+const bookClub = await getAs(israa, '/leagues/demo-books');
+expect('Israa has a weekly goal and a check-in due', bookClub.me.cta === 'checkin' && bookClub.me.weeklyGoal.text && bookClub.submittedCount === 2);
+const walker = await getAs(carter, '/me');
+const walkingProfile = await getAs(carter, `/profiles/${walker.did}`);
+const walkingStandings = await getAs(carter, '/leagues/demo-walks/standings');
+expect('Carter has finished all four rounds with a final rank and award', walker.displayName === 'Carter'
+  && walkingProfile.leagues.some((l: any) => l.id === 'demo-walks' && l.status === 'finished' && l.finalRank > 0)
+  && walkingProfile.awards.length === 1 && walkingStandings.throughRound === 4
+  && walkingStandings.standings.some((row: any) => row.points > 0 && row.rank > 1));
+expect('Brittany retains her session after the other sign-ins', (await getAs(brittany, '/me')).did === host.did);
+expect('Empty weekly proof is rejected', (await call('POST', '/leagues/demo-books/rounds/1/checkin', { text: '  ', mood: 'onTrack' }, israa)).status === 400);
+const demoSubmission = await call('POST', '/leagues/demo-books/rounds/1/checkin', { text: '', mood: 'onTrack', links: ['https://example.org/lunch-reading'] }, israa);
+expect('Israa can complete her check-in using only a proof link', demoSubmission.status === 201 && demoSubmission.json.links[0] === 'https://example.org/lunch-reading' && (await getAs(israa, '/leagues/demo-books')).me.cta === 'done');
+
 const me = await call('GET', '/me');
 expect('GET /me', me.status === 200 && me.json.handle === 'you.bsky.social', me.json);
 
@@ -48,12 +76,11 @@ expect('POST weekly check-in', ci.status === 201 && ci.json.isMine && ci.json.ro
 expect('second check-in is 409', (await call('POST', '/leagues/reading/rounds/3/checkin', { text: 'again' })).status === 409);
 
 const form = new FormData();
-form.append('text', 'Two runs and a long one');
-form.append('links', 'https://example.com/run');
+form.append('text', '');
 form.append('images', new Blob(['x'], { type: 'image/jpeg' }), 'proof.jpg');
 const mp = await app.request('/leagues/runclub/rounds/3/checkin', { method: 'POST', headers: { authorization: 'Bearer t' }, body: form });
 const mpj = await mp.json() as any;
-expect('multipart check-in with a photo', mp.status === 201 && mpj.images.length === 1 && mpj.links[0] === 'https://example.com/run', mpj);
+expect('multipart check-in with a photo', mp.status === 201 && mpj.images.length === 1 && mpj.text === '', mpj);
 expect('check-in on a finished round is 409', (await call('POST', '/leagues/reading/rounds/1/checkin', { text: 'late' })).status === 409);
 
 const vr = await call('GET', '/leagues/runclub/rounds/2');
@@ -83,7 +110,7 @@ const mi = await call('POST', '/leagues/reading/invites');
 expect('POST /leagues/:id/invites', mi.status === 201 && mi.json.url, mi.json);
 const jo = await call('POST', '/leagues/readingwinter/join');
 expect('POST /leagues/:id/join (open)', jo.status === 200, jo.json);
-expect('joining a league you are in is 409', (await call('POST', '/leagues/reading/join')).status === 409);
+expect('joining a league you are in is 409', (await call('POST', '/leagues/readingwinter/join')).status === 409);
 
 const aw = await call('POST', '/leagues/writers27/awards', { subjectDid: 'did:plc:mockalex000000000000000', title: 'Most words' });
 expect('POST award as admin', aw.status === 201, aw.json);
@@ -95,8 +122,28 @@ expect('GET /profiles/:did', prof.json.awards.length === 1 && fin?.finalRank, pr
 
 const th = await call('GET', '/themes');
 expect('GET /themes', th.json.length === 3);
-const cl = await call('POST', '/leagues', { name: 'Test', description: '', duration: 'month', startsAt: new Date().toISOString(), mode: 'theme', themeId: 'reading', visibility: 'open' });
-expect('POST /leagues', cl.status === 201 && cl.json.inviteUrl, cl.json);
+const createLeague = {
+  name: 'Reading together', description: 'A chapter a week.', duration: 'month',
+  startsAt: new Date().toISOString(), mode: 'theme', themeId: 'reading', icon: 'reading', visibility: 'inviteOnly',
+};
+const cl = await call('POST', '/leagues', createLeague, brittany);
+expect('create returns an app invite URL', cl.status === 201 && new URL(cl.json.inviteUrl).pathname.startsWith('/i/'));
+const joinedId = cl.json.id;
+const detail = await getAs(brittany, `/leagues/${joinedId}`);
+expect('created league retains icon, theme and description', detail.icon === 'reading' && detail.theme.id === 'reading' && detail.description === createLeague.description);
+const feed = await getAs(brittany, '/leagues');
+expect('creator sees chosen icon on Home', feed.some((l: any) => l.id === joinedId && l.icon === 'reading'));
+const createdCode = new URL(cl.json.inviteUrl).pathname.split('/').pop();
+const newPreview = await call('GET', `/invites/${createdCode}`, undefined, {});
+expect('public preview shows the chosen icon', newPreview.json.league.icon === 'reading' && newPreview.json.league.visibility === 'inviteOnly');
+expect('regular account cannot create an open league', (await call('POST', '/leagues', { ...createLeague, visibility: 'open' }, brittany)).status === 403);
+expect('new private league excluded from discovery', !(await getAs(israa, '/leagues/open')).some((l: any) => l.id === joinedId));
+expect('private league rejects direct join', (await call('POST', `/leagues/${joinedId}/join`, undefined, israa)).status === 403);
+expect('a second demo account joins with the generated invite', (await call('POST', `/invites/${createdCode}/join`, undefined, israa)).json.leagueId === joinedId);
+const { themeId: _themeId, ...ownGoal } = createLeague;
+const own = await call('POST', '/leagues', { ...ownGoal, mode: 'ownGoals', icon: 'habit' }, carter);
+expect('own-goal creation preserves independent icon', own.status === 201 && (await getAs(carter, `/leagues/${own.json.id}`)).icon === 'habit');
+expect('theme cannot be attached to an own-goals league', (await call('POST', '/leagues', { ...createLeague, mode: 'ownGoals' }, carter)).status === 400);
 
 // Round schedule: the admin (writers27) picks times per round; others can't.
 const w1 = await call('GET', '/leagues/writers27/rounds/1');
@@ -110,6 +157,8 @@ expect('round detail reflects custom schedule', w1b.json.votingClosesAt === sche
 expect('schedule outside the round week is 400', (await call('PUT', '/leagues/writers27/rounds/1/schedule', { ...sched, checkinDueAt: new Date(start + 9 * day).toISOString() })).status === 400);
 expect('schedule voting before check-in is 400', (await call('PUT', '/leagues/writers27/rounds/1/schedule', { checkinDueAt: sched.votingClosesAt, votingClosesAt: sched.checkinDueAt })).status === 400);
 expect('PUT round schedule as non-admin is 403', (await call('PUT', '/leagues/reading/rounds/3/schedule', sched)).status === 403);
+const mockPhoto = await call('POST', '/me/checkins', { period: 'monthly', goalId: 'g3', text: '', mockImageCount: 1 });
+expect('Offline JSON photo proof retains an image', mockPhoto.status === 201 && mockPhoto.json.images.length === 1, mockPhoto.json);
 const img = await app.request('/mock-images/1.svg');
 expect('sample image', img.status === 200);
 

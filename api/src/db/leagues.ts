@@ -1,3 +1,4 @@
+import { OFFICIAL_LEAGUE_CREATOR_DID } from '../league-policy';
 // League index and membership.
 
 import type * as C from '../contract';
@@ -71,14 +72,14 @@ export function listOpenLeagues(db: Db, o: OpenLeagueQuery = {}) {
   return all<LeagueRow>(
     db,
     `SELECT l.* FROM leagues l
-     WHERE l.visibility = 'open'
+     WHERE l.visibility = 'open' AND l.admin_did = ?6
        AND (?1 IS NULL OR l.duration = ?1)
        AND (?2 IS NULL OR l.name LIKE ?2 ESCAPE '\\' OR l.description LIKE ?2 ESCAPE '\\' OR l.theme_name LIKE ?2 ESCAPE '\\')
        AND (?3 IS NULL OR l.ends_at > ?3)
        AND (?4 IS NULL OR NOT EXISTS (SELECT 1 FROM league_members m WHERE m.league_id = l.id AND m.did = ?4))
      ORDER BY l.starts_at, l.name
      LIMIT ?5`,
-    nullable(o.duration), like, nullable(o.endsAfter), nullable(o.excludeMemberDid), Math.min(o.limit ?? 50, 200),
+    nullable(o.duration), like, nullable(o.endsAfter), nullable(o.excludeMemberDid), Math.min(o.limit ?? 50, 200), OFFICIAL_LEAGUE_CREATOR_DID,
   );
 }
 

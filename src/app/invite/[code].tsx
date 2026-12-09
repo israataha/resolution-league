@@ -2,111 +2,86 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { StyleSheet, View } from 'react-native';
 
 import { ApiRequestError } from '@/api/client';
-import { useInvite, useJoinByInvite } from '@/api/hooks';
+import { useInvite, useJoinByInvite, useMyLeagues } from '@/api/hooks';
 import { useSession } from '@/auth/session';
-import { Icon, type IconName } from '@/components/icons/Icon';
-import { AvatarStack, displayName } from '@/components/ui/Avatar';
+import { Icon } from '@/components/icons/Icon';
+import { Avatar, AvatarStack, displayName } from '@/components/ui/Avatar';
 import { IconTile, leagueIconName } from '@/components/ui/LeagueIcon';
 import { Button, Card, Pill } from '@/components/ui/primitives';
-import { ErrorState, LoadingState, Screen, ScreenHeader } from '@/components/ui/Screen';
+import { EmptyState, ErrorState, LoadingState, Screen, ScreenHeader } from '@/components/ui/Screen';
 import { Body, Heading } from '@/components/ui/Text';
 import { durationLabel, plural, shortDate } from '@/lib/format';
-import { brand } from '@/theme/brand';
+import { brand, pillTones } from '@/theme/brand';
 
 export default function InviteScreen() {
   const { code } = useLocalSearchParams<{ code: string }>();
   const { actor } = useSession();
+  const memberships = useMyLeagues(!!actor);
   const invite = useInvite(code);
   const join = useJoinByInvite();
-
-  const close = () => (router.canGoBack() ? router.back() : router.replace('/'));
-  const header = <ScreenHeader title="" back="close" />;
-  if (invite.isPending) return <Screen header={header}><LoadingState /></Screen>;
-  if (invite.isError) return <Screen header={header}><ErrorState error={invite.error} onRetry={invite.refetch} /></Screen>;
-
-  const { league: l, invitedBy } = invite.data;
-  const period = durationLabel[l.duration].toLowerCase();
-  const alreadyMember = join.error instanceof ApiRequestError && join.error.body.error === 'conflict';
-
-  function accept() {
-    // Invite links can be opened signed out: sign in first, then come back here.
-    if (!actor) return router.push({ pathname: '/sign-in', params: { next: `/invite/${code}` } });
-    join.mutate(code, {
-      onSuccess: (r) => router.replace(`/league/${r.leagueId}`),
-    });
+  const header = <ScreenHeader title="League invitation" back="close" />;
+  if (invite.isPending) return <Screen header={header}><LoadingState /><Body muted accessibilityLiveRegion="polite">Loading your invitation…</Body></Screen>;
+  if (invite.isError) {
+    const unavailable = invite.error instanceof ApiRequestError && [404, 410].includes(invite.error.status);
+    return <Screen header={header}>{unavailable ? (
+      <EmptyState icon="link" title="This invite is unavailable" message="Ask the person who invited you for a fresh link." />
+    ) : <ErrorState error={invite.error} onRetry={invite.refetch} />}</Screen>;
   }
 
-  const steps: { icon: IconName; text: string }[] = [
-    { icon: 'plan', text: l.mode === 'theme' && l.theme ? `Share the goal: ${l.theme.sharedGoal}` : `Set your own goal for the ${period}` },
-    { icon: 'camera', text: 'Check in every week with a photo or a link' },
-    { icon: 'vote', text: 'Vote 1st, 2nd and 3rd on everyone else' },
-  ];
+  const { league, invitedBy } = invite.data;
+  const alreadyMember = !!actor && (memberships.data?.some(member => member.id === league.id) ||
+    (join.error instanceof ApiRequestError && join.error.body.error === 'conflict'));
+  const openLeague = () => router.replace(`/league/${league.id}`);
+  function accept() {
+    if (alreadyMember) return openLeague();
+    if (!actor) return router.push({ pathname: '/sign-in', params: { next: `/invite/${code}` } });
+    join.mutate(code, { onSuccess: r => router.replace(`/league/${r.leagueId}`) });
+  }
 
   return (
-    <Screen
-      header={header}
-      footer={
-        <View style={{ gap: 10 }}>
-          {join.isError && !alreadyMember ? (
-            <Body size={14} weight="medium" color={brand.deepCoral}>
-              {join.error.message}
-            </Body>
-          ) : null}
-          {alreadyMember ? (
-            <Button title="You're in. Open the league" onPress={() => router.replace(`/league/${l.id}`)} />
-          ) : (
-            <Button
-              title={actor ? (l.mode === 'ownGoals' ? 'Join and set my goal' : 'Join league') : 'Sign in to join'}
-              onPress={accept}
-              loading={join.isPending}
-            />
-          )}
-          <Button title="Not now" variant="secondary" onPress={close} />
-        </View>
-      }>
+    <Screen header={header} footer={
+      <View style={styles.footer}>
+        {join.isError && !alreadyMember && <Body accessibilityLiveRegion="polite" color={brand.deepCoral}>{join.error.message}</Body>}
+        <Button title={alreadyMember ? 'Open my league' : actor ? 'Join league' : 'Sign in to join'} onPress={accept} loading={join.isPending} />
+      </View>
+    }>
       <View style={styles.hero}>
-        <IconTile name={leagueIconName(l)} size={88} />
-        <Body muted>{displayName(invitedBy)} invited you to join</Body>
-        <Heading size={32} style={styles.center}>
-          {l.name}
-        </Heading>
-        <View style={styles.pills}>
-          <Pill label={durationLabel[l.duration]} />
-          <Pill label={l.mode === 'theme' && l.theme ? `${l.theme.name} theme` : 'Own goals'} />
-          <Pill label={l.visibility === 'inviteOnly' ? 'Invite only' : 'Open'} tone="neutral" />
+        <View style={styles.badges}>
+          <IconTile name={leagueIconName(league)} size={58} />
+          <Pill label={league.visibility === 'inviteOnly' ? 'Invite only' : 'Open league'} tone="neutral" />
+        </View>
+        <Heading accessibilityRole="header" size={36}>{league.name}</Heading>
+        <View style={styles.row}>
+          <Avatar actor={invitedBy} size={34} />
+          <Body style={styles.flex} weight="medium">{displayName(invitedBy)} invited you</Body>
         </View>
       </View>
-
-      <Card style={styles.card}>
+      <Card style={styles.details}>
         <View style={styles.row}>
-          <AvatarStack actors={l.members} max={4} size={30} />
-          <Body muted>{plural(l.memberCount, 'member')}</Body>
-        </View>
-        {steps.map((s) => (
-          <View key={s.icon} style={styles.row}>
-            <Icon name={s.icon} size={30} />
-            <Body weight="medium" style={{ flex: 1 }}>
-              {s.text}
-            </Body>
+          <Icon name="calendar" size={28} />
+          <View style={styles.flex}>
+            <Body weight="bold">{durationLabel[league.duration]} · {plural(league.roundCount, 'weekly round')}</Body>
+            <Body muted size={14}>Starts {shortDate(league.startsAt)}</Body>
           </View>
-        ))}
+        </View>
         <View style={styles.divider} />
         <View style={styles.row}>
-          <Body muted>Starts</Body>
-          <Body weight="bold" style={{ flex: 1, textAlign: 'right' }}>
-            {shortDate(l.startsAt)} · {plural(l.roundCount, 'weekly round')}
-          </Body>
+          <AvatarStack actors={league.members} max={4} />
+          <Body style={styles.flex} weight="medium">{plural(league.memberCount, 'member')}</Body>
         </View>
       </Card>
+      {alreadyMember ? <Body weight="bold">You’re already a member.</Body> :
+        <Body muted>{league.mode === 'theme' && league.theme ? league.theme.sharedGoal : 'Set your own goal.'} Check in each week and vote with your league.</Body>}
     </Screen>
   );
 }
 
 const styles = StyleSheet.create({
-  hero: { alignItems: 'center', gap: 8, paddingBottom: 8 },
-  center: { textAlign: 'center' },
-  pills: { flexDirection: 'row', gap: 6, flexWrap: 'wrap', justifyContent: 'center' },
-  card: { padding: 16, gap: 14 },
-  row: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  hero: { backgroundColor: pillTones.coral.bg, borderColor: brand.peach, borderWidth: 1.5, borderRadius: 24, padding: 20, gap: 16 },
+  badges: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8, flexWrap: 'wrap' },
+  row: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  flex: { flex: 1, minWidth: 0 },
+  details: { gap: 16 },
   divider: { height: 1, backgroundColor: brand.stone },
+  footer: { gap: 8 },
 });

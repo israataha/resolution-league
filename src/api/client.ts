@@ -11,6 +11,7 @@ export { API_URL } from './transport';
 
 /** A photo picked on the device, ready to upload. */
 export interface LocalImage {
+  file?: File;
   uri: string;
   name: string;
   type: string;
@@ -19,17 +20,20 @@ export interface LocalImage {
 /** Weekly check-in: the contract's fields plus proof photos. */
 export type WeeklyCheckinInput = C.WeeklyCheckinFields & { images: LocalImage[] };
 
-function checkinBody(input: WeeklyCheckinInput): FormData | C.WeeklyCheckinFields {
+function checkinBody(input: WeeklyCheckinInput): FormData | (C.WeeklyCheckinFields & { mockImageCount: number }) {
   const { images, ...fields } = input;
-  // The in-app mock can't read React Native file parts, so it gets JSON (the mock accepts both).
-  if (USE_IN_APP_MOCK) return fields;
+  // The offline mock represents selected files with sample images; keep their count in its JSON request.
+  if (USE_IN_APP_MOCK) return { ...fields, mockImageCount: images.length };
   const form = new FormData();
   form.append('goalId', fields.goalId);
   form.append('mood', fields.mood);
   form.append('text', fields.text);
   for (const link of fields.links ?? []) form.append('links', link);
   // React Native's FormData takes { uri, name, type } for files.
-  for (const img of images) form.append('images', img as unknown as Blob);
+  for (const img of images) {
+    if (img.file) form.append('images', img.file, img.name);
+    else form.append('images', img as unknown as Blob);
+  }
   return form;
 }
 
@@ -39,10 +43,10 @@ export class ApiRequestError extends Error {
   }
 }
 
-async function request<T>(method: string, path: string, body?: unknown, opts: { auth?: boolean } = {}): Promise<T> {
+async function request<T>(method: string, path: string, body?: unknown, opts: { auth?: boolean; token?: string } = {}): Promise<T> {
   const headers: Record<string, string> = {};
   if (opts.auth !== false) {
-    const token = await getToken();
+    const token = opts.token ?? await getToken();
     if (token) headers.authorization = `Bearer ${token}`;
   }
   let payload: BodyInit | undefined;
@@ -68,7 +72,7 @@ export const api = {
   // auth
   login: (b: C.LoginRequest) => request<C.LoginResponse>('POST', '/auth/login', b, { auth: false }),
   logout: () => request<void>('POST', '/auth/logout'),
-  me: () => request<C.MeResponse>('GET', '/me'),
+  me: (token?: string) => request<C.MeResponse>('GET', '/me', undefined, { token }),
 
   // leagues
   myLeagues: () => request<C.ListMyLeaguesResponse>('GET', '/leagues'),

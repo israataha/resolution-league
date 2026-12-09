@@ -1,3 +1,4 @@
+import { useDesktop } from '@/components/web/useDesktop';
 import { router } from 'expo-router';
 import { Alert, Platform, StyleSheet, View } from 'react-native';
 
@@ -5,15 +6,17 @@ import { ApiRequestError } from '@/api/client';
 import type { Award, ProfileResponse } from '@/api/contract';
 import { useProfile } from '@/api/hooks';
 import { useSession } from '@/auth/session';
+import { InviteAgentButton } from '@/components/InviteAgentButton';
 import { Icon } from '@/components/icons/Icon';
 import { Avatar, displayName } from '@/components/ui/Avatar';
 import { IconTile, leagueIconName } from '@/components/ui/LeagueIcon';
-import { Button, Card } from '@/components/ui/primitives';
+import { Button, Card, Pill } from '@/components/ui/primitives';
 import { EmptyState, ErrorState, LoadingState, Screen } from '@/components/ui/Screen';
 import { Body, Heading } from '@/components/ui/Text';
-import { ordinal } from '@/lib/format';
+import { ordinal, plural } from '@/lib/format';
 
 export default function ProfileScreen() {
+  const desktop = useDesktop();
   const { actor, signOut } = useSession();
   const profile = useProfile(actor?.did);
 
@@ -35,7 +38,7 @@ export default function ProfileScreen() {
   return (
     <Screen refreshing={profile.isRefetching} onRefresh={profile.refetch}>
       {person ? (
-        <View style={styles.header}>
+        <View style={[styles.header, desktop && { alignItems: 'flex-start' }]}>
           <Avatar actor={person} size={96} />
           <Heading size={28} accessibilityRole="header">
             {displayName(person)}
@@ -44,9 +47,16 @@ export default function ProfileScreen() {
             @{person.handle}
             {person.pronouns ? ` · ${person.pronouns}` : ''}
           </Body>
+          {desktop && p && <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+            <Pill label={plural(p.leagues.filter(l => l.status === 'active').length, 'active league')} />
+            <Pill label={`${p.leagues.filter(l => l.status === 'finished').length} finished`} />
+            <Pill label={plural(p.awards.length, 'award')} />
+          </View>}
           {person.description ? <Body style={styles.bio}>{person.description}</Body> : null}
         </View>
       ) : null}
+
+      <InviteAgentButton />
 
       {p ? (
         <>

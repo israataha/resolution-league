@@ -1,12 +1,17 @@
+import { DesktopSidebar } from '@/components/web/DesktopSidebar';
+import { useDesktop } from '@/components/web/useDesktop';
 import { DMSans_400Regular, DMSans_500Medium, DMSans_700Bold } from '@expo-google-fonts/dm-sans';
 import { Fraunces_700Bold } from '@expo-google-fonts/fraunces';
+import Constants, { ExecutionEnvironment } from 'expo-constants';
+import * as Linking from 'expo-linking';
 import { useFonts } from 'expo-font';
-import { DefaultTheme, router, Stack, ThemeProvider, useSegments } from 'expo-router';
+import { DefaultTheme, router, Stack, ThemeProvider, usePathname, useRootNavigationState, useSegments } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
-import { useEffect, useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { useEffect, useRef, useState } from 'react';
+import { Platform, StyleSheet, View } from 'react-native';
 
+import { launchInvite } from '@/auth/login-return';
 import { SessionProvider, useSession } from '@/auth/session';
 import { SplashAnimation } from '@/components/splash/SplashAnimation';
 import { brand } from '@/theme/brand';
@@ -21,7 +26,7 @@ const theme = {
 };
 
 /** Routes that work signed out. Invite previews are public: the link may be the first thing someone opens. */
-const PUBLIC_ROUTES = new Set(['sign-in', 'invite', 'auth']);
+const PUBLIC_ROUTES = new Set(['sign-in', 'invite', 'i', 'auth']);
 
 const screenOptions = { headerShown: false, contentStyle: { backgroundColor: brand.cream } };
 const modal = { presentation: 'modal' } as const;
@@ -47,6 +52,7 @@ export default function RootLayout() {
 
 function RootNavigator() {
   const { actor, isLoading } = useSession();
+  const desktop = useDesktop();
   const [splashDone, setSplashDone] = useState(false);
   useAuthRedirect(isLoading ? undefined : !!actor);
 
@@ -59,11 +65,15 @@ function RootNavigator() {
   if (isLoading) return null;
 
   return (
-    <View style={styles.root}>
-      <Stack screenOptions={screenOptions}>
-        <Stack.Screen name="league/[id]/round/[n]/check-in" options={modal} />
-        <Stack.Screen name="new-goal" options={modal} />
-      </Stack>
+    <View style={[styles.root, desktop && { flexDirection: 'row' }]}>
+      {Platform.OS === 'web' ? <link rel="stylesheet" href="/desktop.css" precedence="default" /> : null}
+      {desktop && actor ? <DesktopSidebar /> : null}
+      <View style={{ flex: 1, minWidth: 0 }}>
+        <Stack screenOptions={screenOptions}>
+          <Stack.Screen name="league/[id]/round/[n]/check-in" options={desktop ? undefined : modal} />
+          <Stack.Screen name="new-goal" options={desktop ? undefined : modal} />
+        </Stack>
+      </View>
       {!splashDone ? (
         <View style={StyleSheet.absoluteFill}>
           <SplashAnimation onDone={() => setSplashDone(true)} />
@@ -81,11 +91,30 @@ function RootNavigator() {
 function useAuthRedirect(signedIn: boolean | undefined) {
   const segments = useSegments();
   const first = segments[0] as string | undefined;
+  const pathname = usePathname();
+  const ready = !!useRootNavigationState()?.key;
+  const checkedLaunch = useRef(false);
   useEffect(() => {
-    if (signedIn === undefined) return;
-    const isPublic = !!first && PUBLIC_ROUTES.has(first);
-    if (!signedIn && !isPublic) router.replace('/sign-in');
-  }, [signedIn, first]);
+    if (!ready || signedIn === undefined) return;
+    let active = true;
+    async function redirect() {
+      if (!checkedLaunch.current && pathname === '/' && Platform.OS === 'ios' &&
+          Constants.executionEnvironment === ExecutionEnvironment.StoreClient) {
+        // Expo Go can initialize Router at Home even when iOS delivered an invite.
+        const invite = launchInvite(await Linking.getInitialURL().catch(() => null));
+        if (!active) return;
+        checkedLaunch.current = true;
+        if (invite) {
+          router.replace(invite);
+          return;
+        }
+      }
+      checkedLaunch.current = true;
+      if (!signedIn && !(first && PUBLIC_ROUTES.has(first))) router.replace('/sign-in');
+    }
+    void redirect();
+    return () => { active = false; };
+  }, [signedIn, first, pathname, ready]);
 }
 
 const styles = StyleSheet.create({ root: { flex: 1, backgroundColor: brand.cream } });

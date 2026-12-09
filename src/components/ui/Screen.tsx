@@ -1,3 +1,4 @@
+import { useDesktop } from '@/components/web/useDesktop';
 import { router } from 'expo-router';
 import type { ReactNode } from 'react';
 import { ActivityIndicator, Image, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
@@ -35,13 +36,14 @@ const MIN_TOP_GAP = 16;
 
 /** Cream page with a scrolling column, safe-area padding and pull to refresh. */
 export function Screen({ children, header, footer, refreshing, onRefresh, padTop = true }: ScreenProps) {
+  const desktop = useDesktop();
   const insets = useSafeAreaInsets();
   return (
-    <View style={[styles.page, { paddingTop: padTop ? Math.max(insets.top, MIN_TOP_GAP) : 0, paddingLeft: insets.left, paddingRight: insets.right }]}>
+    <View style={[styles.page, desktop ? { width: '100%', maxWidth: 1340, alignSelf: 'center', paddingHorizontal: 40, paddingTop: 32 } : { paddingTop: padTop ? Math.max(insets.top, MIN_TOP_GAP) : 0, paddingLeft: insets.left, paddingRight: insets.right }]}>
       {header}
       <ScrollView
         style={styles.scroll}
-        contentContainerStyle={[styles.content, !footer && { paddingBottom: insets.bottom + 24 }]}
+        contentContainerStyle={[styles.content, desktop && { maxWidth: '100%' }, !footer && { paddingBottom: insets.bottom + 24 }]}
         keyboardShouldPersistTaps="handled"
         // Keeps the focused field above the keyboard; drag down to dismiss and reach a pinned footer.
         automaticallyAdjustKeyboardInsets
@@ -55,7 +57,7 @@ export function Screen({ children, header, footer, refreshing, onRefresh, padTop
       </ScrollView>
       {footer ? (
         <View style={[styles.footer, { paddingBottom: insets.bottom + 12 }]}>
-          <View style={styles.column}>{footer}</View>
+          <View style={[styles.column, desktop && { maxWidth: '100%' }]}>{footer}</View>
         </View>
       ) : null}
     </View>
@@ -77,9 +79,10 @@ export function ScreenHeader({
   /** Shown between the back button and the title (e.g. a league icon). */
   leading?: ReactNode;
 }) {
+  const desktop = useDesktop();
   const goBack = () => (router.canGoBack() ? router.back() : router.replace('/'));
   return (
-    <View style={styles.header}>
+    <View style={[styles.header, desktop && { maxWidth: '100%' }]}>
       {back ? (
         <View style={styles.backWrap}>
           <BackButton icon={back} onPress={goBack} />

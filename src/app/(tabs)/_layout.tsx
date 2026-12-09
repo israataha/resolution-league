@@ -1,3 +1,4 @@
+import { useDesktop } from '@/components/web/useDesktop';
 import { Tabs } from 'expo-router';
 
 import { useSession } from '@/auth/session';
@@ -7,6 +8,7 @@ import { brand, fonts, ink } from '@/theme/brand';
 
 export default function TabLayout() {
   const { actor } = useSession();
+  const desktop = useDesktop();
   return (
     <Tabs
       screenOptions={{
@@ -14,7 +16,7 @@ export default function TabLayout() {
         tabBarActiveTintColor: brand.deepCoral,
         tabBarInactiveTintColor: ink.muted,
         tabBarLabelStyle: { fontFamily: fonts.bodyBold, fontSize: 12 },
-        tabBarStyle: { backgroundColor: brand.white, borderTopColor: brand.stone, borderTopWidth: 1.5 },
+        tabBarStyle: { display: desktop ? 'none' : 'flex', backgroundColor: brand.white, borderTopColor: brand.stone, borderTopWidth: 1.5 },
         sceneStyle: { backgroundColor: brand.cream },
       }}>
       <Tabs.Screen

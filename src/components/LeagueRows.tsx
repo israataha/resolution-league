@@ -8,7 +8,7 @@ import { AvatarStack } from '@/components/ui/Avatar';
 import { IconTile, leagueIconName } from '@/components/ui/LeagueIcon';
 import { Card, IconButton, Pill } from '@/components/ui/primitives';
 import { Body, Heading } from '@/components/ui/Text';
-import { ctaPill, durationLabel, monthDay, plural } from '@/lib/format';
+import { ctaPill, durationLabel, monthDay, plural, weekLabel } from '@/lib/format';
 
 /** A league you're in: name, week, members and what to do next. */
 export function MyLeagueCard({ league }: { league: LeagueSummary }) {
@@ -23,7 +23,7 @@ export function MyLeagueCard({ league }: { league: LeagueSummary }) {
       <View style={styles.body}>
         <Heading size={19}>{league.name}</Heading>
         <Body size={13} weight="medium" muted>
-          {durationLabel[league.duration]} · Week {league.round.n} of {league.round.of}
+          {durationLabel[league.duration]} · {weekLabel(league.round)}
         </Body>
         <Body size={13} muted>
           {plural(league.memberCount, 'member')}

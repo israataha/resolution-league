@@ -1,15 +1,15 @@
+import { WebSignIn } from '@/components/web/WebSignIn';
 import * as Clipboard from 'expo-clipboard';
-import { router, useLocalSearchParams } from 'expo-router';
+import { useLocalSearchParams } from 'expo-router';
 import * as WebBrowser from 'expo-web-browser';
 import { useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, TextInput, View, useWindowDimensions } from 'react-native';
-import { SvgXml } from 'react-native-svg';
+import { Platform, Pressable, ScrollView, StyleSheet, TextInput, View, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useSession } from '@/auth/session';
 import { USE_IN_APP_MOCK } from '@/api/transport';
 import { BrandMark } from '@/components/BrandMark';
-import { SPLASH_BACKGROUND } from '@/components/splash/SplashAnimation';
+import { MountainBackground } from '@/components/splash/MountainBackground';
 import { Button, inputStyle } from '@/components/ui/primitives';
 import { Body, Heading } from '@/components/ui/Text';
 import { DEMO_ACCOUNTS, type DemoAccount } from '@/constants/demoAccounts';
@@ -45,8 +45,7 @@ export default function SignInScreen() {
     setBusy(true);
     setError(null);
     try {
-      await signIn(handle);
-      router.replace((next as never) ?? '/');
+      await signIn(handle, next);
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Sign-in failed.');
     } finally {
@@ -54,9 +53,13 @@ export default function SignInScreen() {
     }
   }
 
+  if (Platform.OS === 'web') {
+    return <WebSignIn handle={handle} onHandle={setHandle} pickDemo={USE_IN_APP_MOCK ? undefined : pickDemo} copied={copied} busy={busy} error={error} submit={submit} />;
+  }
+
   return (
     <View style={styles.page}>
-      <SvgXml xml={SPLASH_BACKGROUND} width={width} height={height} preserveAspectRatio="xMidYMax slice" style={StyleSheet.absoluteFill} />
+      <MountainBackground />
       {/* A ScrollView that iOS insets for the keyboard, rather than KeyboardAvoidingView: it keeps working
           when the app runs in a window smaller than the screen (iPad, an open iPhone Duo), where the
           keyboard's screen frame doesn't line up with the app's. */}

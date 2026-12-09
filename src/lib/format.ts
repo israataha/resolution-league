@@ -61,8 +61,17 @@ export function ordinal(n: number) {
 
 export const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 
+export function leagueProgress(round: RoundInfo) {
+  return round.status === 'upcoming' ? 0 : round.n / round.of;
+}
+
+export function weekLabel(round: RoundInfo) {
+  return round.status === 'upcoming' ? plural(round.of, 'weekly round') : `Week ${round.n} of ${round.of}`;
+}
+
 /** The status pill on a league card: what to do next and by when. */
 export function ctaPill(cta: Cta, round: RoundInfo): { label: string; tone: PillTone } {
+  if (round.status === 'upcoming') return { label: `Starts ${shortDate(round.startsAt)}`, tone: 'neutral' };
   if (cta === 'checkin') return { label: `Check in by ${dayTime(round.checkinDueAt)}`, tone: 'coral' };
   if (cta === 'vote') return { label: `Vote by ${dayTime(round.votingClosesAt)}`, tone: 'gold' };
   return { label: 'All done this week', tone: 'ok' };
