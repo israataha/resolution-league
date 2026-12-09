@@ -3,6 +3,7 @@ import { JoseKey } from '@atproto/jwk-jose';
 import { OAuthClient } from '@atproto/oauth-client';
 import { isValidDid, isValidHandle } from '@atproto/syntax';
 import type { Actor } from '../contract';
+import { LEAGUE_SCOPE } from '../records/scopes';
 import { PERSONAL_SPACE_SCOPE, type PdsSession } from './spaces';
 import { memoryStores, type StoreFactory } from './store';
 
@@ -23,10 +24,10 @@ export interface AtprotoAuth {
 }
 
 /**
- * Identity, plus the private Space. Add `repo:` and league-Space scopes here as each
+ * Identity, the private Space, and league Spaces (create/administer your own, read and write in ones you belong to, proof photos). Add `repo:` and league-Space scopes here as each
  * feature lands; people then sign in again to approve them.
  */
-export const SCOPE = ['atproto', PERSONAL_SPACE_SCOPE].join(' ');
+export const SCOPE = ['atproto', PERSONAL_SPACE_SCOPE, LEAGUE_SCOPE].join(' ');
 
 /** Plain fetch with a 12 s timeout. Workers cannot reach private addresses, so no SSRF helper is needed here. */
 const oauthFetch: typeof fetch = (input, init) =>

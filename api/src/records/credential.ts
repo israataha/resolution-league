@@ -1,7 +1,7 @@
 import { SpaceRef } from '@atproto/syntax';
 import type { PdsSession } from '../auth/spaces';
 import { getSpaceBlob, listSpaceBlobs } from './blobs';
-import { UnauthorizedError } from './errors';
+import { RecordNotFoundError, SpaceRecordsError, UnauthorizedError } from './errors';
 import { getRecordVia, listRecordsVia, type ListedRecord, type RecordPage } from './records';
 import { createSpaceSigHeaders, generateCredentialKey, type CredentialKey } from './sig';
 import type { SpaceRefString, StoredRecord } from './types';
@@ -159,7 +159,19 @@ export function createSpaceReader(o: SpaceReaderOptions): SpaceReader {
       } while (cursor);
       return out;
     },
-    readSpaceRecord: (space, repo, collection, rkey) => viaCredential(space, repo, (send, h) => getRecordVia(send, { space, repo, collection, rkey }, h)),
+    async readSpaceRecord(space, repo, collection, rkey) {
+      try {
+        return await viaCredential(space, repo, (send, h) => getRecordVia(send, { space, repo, collection, rkey }, h));
+      } catch (err) {
+        // Some hosts (pds.crate.social, verified live) refuse a single-record read made with a credential
+        // unless the request asks for a MAC (an ECDH key exchange). Listing needs none, and the MAC only adds
+        // integrity beyond TLS, so scan the member's collection instead.
+        if (!(err instanceof SpaceRecordsError && err.code === 'InvalidSpaceMac')) throw err;
+        const hit = (await reader.readAllSpaceRecords(space, repo, collection)).find((r) => r.rkey === rkey);
+        if (!hit) throw new RecordNotFoundError(`No record ${collection}/${rkey} in ${repo}`, 'RecordNotFound', 400);
+        return { uri: `${space}/${repo}/${collection}/${rkey}`, cid: hit.cid, value: hit.value as any };
+      }
+    },
     readSpaceBlob: (space, repo, cid) => viaCredential(space, repo, (send, h) => getSpaceBlob(send, { space, repo, cid }, h)),
     async listSpaceBlobs(space, repo) {
       const out: string[] = [];

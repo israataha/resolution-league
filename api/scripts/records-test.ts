@@ -58,6 +58,8 @@ class World {
   log: string[] = [];
   last: { body?: any; headers: Headers; path: string } | undefined;
   n = 0;
+  /** Like pds.crate.social: a credential read of ONE record is refused unless it asks for a MAC. */
+  requireMacOnGetRecord = false;
   /** Failures to inject: next request whose "host nsid" matches answers with this. */
   inject = new Map<string, { status: number; error: string }>();
   noScope = new Set<string>();
@@ -230,6 +232,7 @@ class World {
           if (fail) return fail;
         }
         if (nsid.endsWith('getRecord')) {
+          if (!me && this.requireMacOnGetRecord) return this.err(400, 'InvalidSpaceMac', 'A MAC must be requested with tag "atproto-space-record"');
           const r = this.records.get(`${space}|${repo}|${params.collection}|${params.rkey}`);
           if (!r) return this.err(400, 'RecordNotFound');
           return this.json(200, { uri: `${space}/${repo}/${params.collection}/${params.rkey}`, cid: r.cid, value: r.value });
@@ -457,6 +460,14 @@ let photo: BlobRef;
   assert.equal(one.value.text, 'carol says hi');
   assert.deepEqual(cLog(mark), ['pds.carol com.atproto.space.getRecord [cred]'], 'credential is reused for every member host');
   assert.equal((await bobReads.readAllSpaceRecords<any>(space, DIDS.carol, COLLECTIONS.checkin)).length, 1);
+
+  // a host that wants a MAC for single-record reads: fall back to listing the collection
+  world.requireMacOnGetRecord = true;
+  mark = world.log.length;
+  assert.equal((await bobReads.readSpaceRecord<any>(space, DIDS.carol, COLLECTIONS.checkin, 'c1')).value.text, 'carol says hi');
+  assert.deepEqual(cLog(mark), ['pds.carol com.atproto.space.getRecord [cred]', 'pds.carol com.atproto.space.listRecords [cred]']);
+  await rejects(bobReads.readSpaceRecord(space, DIDS.carol, COLLECTIONS.checkin, 'nope'), RecordNotFoundError);
+  world.requireMacOnGetRecord = false;
 
   // the signed request: scheme, audience and the credentialKey's signature
   const lastHeaders = world.last!.headers;
