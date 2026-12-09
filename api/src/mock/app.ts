@@ -362,6 +362,7 @@ app.get('/leagues/:id/rounds', (c) => {
         votingClosesAt: x.votingClosesAt,
         checkinCount: roundCheckins(l.id, x.n).length,
         winner: res[0]?.points ? res[0].author : undefined,
+        winners: res.filter((r) => r.place === 1 && r.points > 0).map((r) => r.author),
       };
     }),
   );

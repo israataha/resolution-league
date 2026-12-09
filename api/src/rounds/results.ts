@@ -41,3 +41,8 @@ export function scoreRound(
 export function roundWinner(results: ResultRow[]): ResultRow | undefined {
   return results[0] && results[0].points > 0 ? results[0] : undefined;
 }
+
+/** Everyone tied for first place, only if they scored. Display order follows the results order. */
+export function roundWinners(results: ResultRow[]): ResultRow[] {
+  return results.filter((r) => r.place === 1 && r.points > 0);
+}

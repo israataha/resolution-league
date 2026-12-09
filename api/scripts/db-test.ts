@@ -1,18 +1,8 @@
 // Tests the app database layer: the real migrations and repository code over node:sqlite.
 // Run: npm run test:db
 import assert from 'node:assert/strict';
-import { readdirSync, readFileSync } from 'node:fs';
-import { join } from 'node:path';
 import * as db from '../src/db';
-import { nodeDb } from '../src/db/node-sqlite';
-
-const migrationsDir = join(import.meta.dirname, '../migrations');
-
-function freshDb() {
-  const d = nodeDb();
-  for (const f of readdirSync(migrationsDir).filter((n) => n.endsWith('.sql')).sort()) d.raw.exec(readFileSync(join(migrationsDir, f), 'utf8'));
-  return d;
-}
+import { freshDb } from '../src/testing/db';
 
 const ALICE = 'did:plc:alice';
 const BOB = 'did:plc:bob';

@@ -2,12 +2,14 @@
 // AUTH_MODE=mock (default): every route is the mock and any bearer token signs you in as the sample user.
 // AUTH_MODE=atproto: real sign-in and sessions; every other route is still the mock until replaced.
 import { JoseKey } from '@atproto/jwk-jose';
-import { Hono } from 'hono';
+import type { Hono } from 'hono';
+import { buildApp } from './app';
 import { createAtproto } from './auth/atproto';
 import { appOrigin } from './auth/config';
-import { authRoutes, requireSession, PENDING_TTL, SESSION_TTL, type AppSession } from './auth/routes';
+import { PENDING_TTL, SESSION_TTL, type AppSession } from './auth/routes';
 import { createPersonalSpaces } from './auth/spaces';
 import { durableStores } from './auth/store';
+import { fromD1 } from './db';
 import mock from './mock/app';
 
 export { OAuthState } from './do/oauth-state';
@@ -19,6 +21,8 @@ export interface Env {
   /** Private ES256 JWK (secret). Optional locally: without it the client is a public loopback client. */
   ATPROTO_SIGNING_JWK?: string;
   OAUTH_STATE: DurableObjectNamespace;
+  /** The app database (D1). Only needed in AUTH_MODE=atproto. */
+  DB: D1Database;
   /** Worker version metadata binding (wrangler `version_metadata`); reported by /health?detail=1. */
   CF_VERSION?: { id: string; tag?: string };
 }
@@ -43,18 +47,15 @@ async function build(env: Env): Promise<Hono> {
   if (!key && origin.startsWith('https:')) throw new Error('ATPROTO_SIGNING_JWK is required on an https origin (run `npm run keygen`).');
   const stores = durableStores(env.OAUTH_STATE);
   const atproto = createAtproto(origin, { key, stores });
-  const deps = {
+  return buildApp({
     origin,
     atproto,
     sessions: stores<AppSession>('sessions', SESSION_TTL),
     pending: stores<{ redirectUri: string }>('pending', PENDING_TTL),
     spaces: createPersonalSpaces((did) => atproto.restore(did)),
-  };
-  const app = new Hono();
-  app.use('*', requireSession(deps));
-  app.route('/', authRoutes(deps)); // real /auth/*, /me, OAuth metadata
-  app.route('/', mock); // everything else, still mock data (cors included)
-  return app;
+    db: fromD1(env.DB),
+    now: () => Date.now(),
+  });
 }
 
 export default {

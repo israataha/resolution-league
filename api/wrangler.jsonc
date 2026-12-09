@@ -18,6 +18,9 @@
   "version_metadata": { "binding": "CF_VERSION" },
   "durable_objects": { "bindings": [{ "name": "OAUTH_STATE", "class_name": "OAuthState" }] },
   "migrations": [{ "tag": "v1", "new_sqlite_classes": ["OAuthState"] }],
+  // Local dev database (wrangler dev creates it on disk; the id is only a label locally).
+  // Create it with: npm run db:migrate:local
+  "d1_databases": [{ "binding": "DB", "database_name": "resolution-league-dev", "database_id": "local-dev", "migrations_dir": "migrations" }],
 
   "env": {
     "staging": {
@@ -28,11 +31,11 @@
       "vars": {
         // Start in "mock", flip to "atproto" once the secret exists and the origin is real (see DEPLOY.md).
         "AUTH_MODE": "mock",
-        // PLACEHOLDER: replace with the real https origin. In atproto mode the Worker answers 503 on every route while this is a placeholder.
-        "APP_ORIGIN": "https://CHANGE-ME-staging.example"
+        // The planned origin (not live yet). In atproto mode a placeholder origin makes the Worker answer 503 on every route.
+        "APP_ORIGIN": "https://api-staging.resolutionleague.com"
       },
       // Uncomment and fill in once the domain is decided (see DEPLOY.md "Attach a custom domain"):
-      // "routes": [{ "pattern": "CHANGE-ME-staging.example", "custom_domain": true }],
+      // "routes": [{ "pattern": "api-staging.resolutionleague.com", "custom_domain": true }],
       "version_metadata": { "binding": "CF_VERSION" },
       "durable_objects": { "bindings": [{ "name": "OAUTH_STATE", "class_name": "OAuthState" }] },
       "migrations": [{ "tag": "v1", "new_sqlite_classes": ["OAuthState"] }]
@@ -44,10 +47,11 @@
       "preview_urls": false,
       "vars": {
         "AUTH_MODE": "mock",
-        // PLACEHOLDER: replace with the real https origin. It is the OAuth client's identity: changing it later signs everyone out.
-        "APP_ORIGIN": "https://CHANGE-ME-production.example"
+        // The planned origin (not live yet). It is the OAuth client's identity: changing it later signs everyone out.
+        "APP_ORIGIN": "https://api.resolutionleague.com"
       },
-      // "routes": [{ "pattern": "CHANGE-ME-production.example", "custom_domain": true }],
+      // Uncomment once resolutionleague.com is confirmed to be a zone on this Cloudflare account. This creates the DNS record and certificate.
+      // "routes": [{ "pattern": "api.resolutionleague.com", "custom_domain": true }],
       "version_metadata": { "binding": "CF_VERSION" },
       "durable_objects": { "bindings": [{ "name": "OAUTH_STATE", "class_name": "OAuthState" }] },
       "migrations": [{ "tag": "v1", "new_sqlite_classes": ["OAuthState"] }]

@@ -273,6 +273,12 @@ test('computeStandings: sums closed rounds, ranks 1,2,2,4, zero-point members in
   ]);
 });
 
+test('roundWinners: everyone tied for first, only if they scored', () => {
+  assert.deepEqual(R.roundWinners(res(['a', 4, 1], ['b', 4, 1], ['c', 1, 3])).map((r) => r.authorDid), ['a', 'b']);
+  assert.deepEqual(R.roundWinners(res(['a', 0, 1], ['b', 0, 1])), []);
+  assert.deepEqual(R.roundWinners([]), []);
+});
+
 test('computeStandings: 1,2,2,4 rank pattern', () => {
   const s = R.computeStandings(['a', 'b', 'c', 'd'], [
     { n: 1, results: res(['a', 9, 1], ['b', 5, 2], ['c', 5, 2], ['d', 1, 4]) },

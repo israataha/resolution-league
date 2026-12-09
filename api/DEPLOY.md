@@ -41,7 +41,7 @@ Check the listed bindings: `OAUTH_STATE` (Durable Object), `CF_VERSION`, `AUTH_M
 
 ## 4. Set the real origin
 
-Edit `wrangler.jsonc` for the env: replace `https://CHANGE-ME-staging.example` with the real origin and uncomment the `routes` entry with the matching hostname (`custom_domain: true`). A Worker with `AUTH_MODE=atproto` and a placeholder origin (`CHANGE-ME`, `.example`, `.test`, `.invalid`) answers 503 on every route including `/health`, so a missed edit fails loudly rather than publishing wrong OAuth metadata.
+Edit `wrangler.jsonc` for the env: replace `https://api-staging.resolutionleague.com` with the real origin and uncomment the `routes` entry with the matching hostname (`custom_domain: true`). A Worker with `AUTH_MODE=atproto` and a placeholder origin (`CHANGE-ME`, `.example`, `.test`, `.invalid`) answers 503 on every route including `/health`, so a missed edit fails loudly rather than publishing wrong OAuth metadata.
 
 ## 5. First deploy of staging, mock mode
 
