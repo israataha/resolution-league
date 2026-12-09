@@ -138,7 +138,6 @@ test('round schedule: defaults, upsert, validation', async () => {
 
   const due = '2027-01-15T18:00:00.000Z';
   const close = '2027-01-18T18:00:00.000Z';
-  assert.equal(db.validateSchedule(r2, { checkinDueAt: due, votingClosesAt: close }, now), null);
   await db.setSchedule(d, { leagueId: 'l1', round: 2, checkinDueAt: due, votingClosesAt: close, setBy: ALICE, now: '2027-01-01T00:00:00.000Z' });
   const later = '2027-01-19T18:00:00.000Z';
   await db.setSchedule(d, { leagueId: 'l1', round: 2, checkinDueAt: due, votingClosesAt: later, setBy: ALICE, now: '2027-01-02T00:00:00.000Z' });
@@ -156,19 +155,7 @@ test('round schedule: defaults, upsert, validation', async () => {
   // the schedule table itself refuses a window that ends before it opens
   await assert.rejects(db.setSchedule(d, { leagueId: 'l1', round: 3, checkinDueAt: close, votingClosesAt: due, setBy: ALICE }));
   await rejects(db.setSchedule(d, { leagueId: 'nope', round: 1, checkinDueAt: due, votingClosesAt: close, setBy: ALICE }).catch((e) => db.mapDbError(e, 'c', 'nf')), db.DbNotFoundError);
-
-  // validateSchedule rules
-  const bad = (req: { checkinDueAt: string; votingClosesAt: string }, info = r2, t = now) => db.validateSchedule(info, req, t)?.error;
-  assert.equal(bad({ checkinDueAt: '2027-01-10T00:00:00.000Z', votingClosesAt: close }), 'invalid_request'); // before the round starts
-  assert.equal(bad({ checkinDueAt: '2027-01-21T00:00:00.000Z', votingClosesAt: '2027-01-22T00:00:00.000Z' }), 'invalid_request'); // after startsAt + 7d
-  assert.equal(bad({ checkinDueAt: due, votingClosesAt: '2027-01-26T00:00:00.000Z' }), 'invalid_request'); // > due + 7d
-  assert.equal(bad({ checkinDueAt: due, votingClosesAt: due }), 'invalid_request');
-  assert.equal(bad({ checkinDueAt: 'nope', votingClosesAt: close }), 'invalid_request');
-  const voting = Date.parse(r2.checkinDueAt) + DAY;
-  assert.equal(bad({ checkinDueAt: '2027-01-16T00:00:00.000Z', votingClosesAt: close }, r2, voting), 'invalid_request'); // due frozen
-  assert.equal(bad({ checkinDueAt: r2.checkinDueAt, votingClosesAt: '2027-01-19T21:00:00.000Z' }, r2, voting), undefined); // can still move close
-  assert.equal(bad({ checkinDueAt: r2.checkinDueAt, votingClosesAt: '2027-01-16T00:00:00.000Z' }, r2, voting), 'invalid_request'); // must stay in the future
-  assert.equal(bad({ checkinDueAt: due, votingClosesAt: close }, r2, Date.parse(r2.votingClosesAt) + DAY), 'round_closed');
+  // the rules (validateSchedule) are tested in rounds-test.ts
 });
 
 test('ballots: one per voter per round, count, mine, all', async () => {
