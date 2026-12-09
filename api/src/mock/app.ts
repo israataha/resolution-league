@@ -6,6 +6,7 @@ import { cors } from 'hono/cors';
 import type { Context } from 'hono';
 import type * as C from '../contract';
 import * as D from './data';
+import * as R from '../rounds';
 
 const app = new Hono();
 app.use('*', cors());
@@ -73,46 +74,46 @@ const roundCheckins = (leagueId: string, n: number) =>
 const myBallot = (leagueId: string, n: number, me: string) =>
   D.ballots.find((b) => b.leagueId === leagueId && b.round === n && b.voter === me);
 
+const roundBallots = (leagueId: string, n: number) =>
+  D.ballots.filter((b) => b.leagueId === leagueId && b.round === n);
+
 function results(leagueId: string, n: number): C.RoundResult[] {
-  const pts = new Map<string, number>();
-  for (const b of D.ballots.filter((b) => b.leagueId === leagueId && b.round === n)) {
-    pts.set(b.first, (pts.get(b.first) ?? 0) + 3);
-    pts.set(b.second, (pts.get(b.second) ?? 0) + 2);
-    pts.set(b.third, (pts.get(b.third) ?? 0) + 1);
-  }
-  return roundCheckins(leagueId, n)
-    .map((x) => ({ checkinId: x.id, author: person(x.author), points: pts.get(x.id) ?? 0, place: 0 }))
-    .sort((a, b) => b.points - a.points)
-    .map((r, i) => ({ ...r, place: i + 1 }));
+  const checkins = roundCheckins(leagueId, n).map((x) => ({ id: x.id, author: x.author, createdAt: x.createdAt }));
+  return R.scoreRound(checkins, roundBallots(leagueId, n)).map((r) => ({
+    checkinId: r.checkinId,
+    author: person(r.authorDid),
+    points: r.points,
+    place: r.place,
+  }));
 }
 
 /** Which round the next action is about, and what it is. */
 function nextAction(l: D.MockLeague, me: string): { cta: C.Cta; n: number } {
-  const all = D.rounds(l);
-  const voting = all.find(
-    (r) => r.status === 'voting' && !myBallot(l.id, r.n, me) && roundCheckins(l.id, r.n).some((x) => x.author !== me),
+  return R.nextAction(
+    D.rounds(l).map((r) => ({
+      n: r.n,
+      status: r.status,
+      checkinAuthors: roundCheckins(l.id, r.n).map((x) => x.author),
+      iVoted: !!myBallot(l.id, r.n, me),
+    })),
+    me,
   );
-  if (voting) return { cta: 'vote', n: voting.n };
-  const cur = D.currentRoundN(l);
-  const open = all[cur - 1];
-  if (open.status === 'checkin' && !roundCheckins(l.id, cur).some((x) => x.author === me)) return { cta: 'checkin', n: cur };
-  return { cta: 'done', n: cur };
 }
 
 function standings(l: D.MockLeague) {
   const closed = D.rounds(l).filter((r) => r.status === 'closed');
-  const pts = new Map<string, number>(l.members.map((m) => [m, 0]));
-  const wins = new Map<string, number>();
-  for (const r of closed) {
-    const res = results(l.id, r.n);
-    for (const x of res) pts.set(x.author.did, (pts.get(x.author.did) ?? 0) + x.points);
-    if (res[0]?.points) wins.set(res[0].author.did, (wins.get(res[0].author.did) ?? 0) + 1);
-  }
-  const rows = [...pts.entries()]
-    .map(([did, points]) => ({ actor: person(did), points, rank: 0, roundWins: wins.get(did) ?? 0 }))
-    .sort((a, b) => b.points - a.points);
-  rows.forEach((r, i) => (r.rank = i > 0 && rows[i - 1].points === r.points ? rows[i - 1].rank : i + 1));
-  return { throughRound: closed.length ? closed[closed.length - 1].n : 0, rows };
+  const s = R.computeStandings(
+    l.members,
+    closed.map((r) => ({
+      n: r.n,
+      results: R.scoreRound(
+        roundCheckins(l.id, r.n).map((x) => ({ id: x.id, author: x.author, createdAt: x.createdAt })),
+        roundBallots(l.id, r.n),
+      ),
+    })),
+  );
+  const rows = s.rows.map((r) => ({ actor: person(r.did), points: r.points, rank: r.rank, roundWins: r.roundWins }));
+  return { throughRound: s.throughRound, rows };
 }
 
 function summary(l: D.MockLeague, me: string): C.LeagueSummary {
@@ -397,23 +398,10 @@ app.put('/leagues/:id/rounds/:n/schedule', async (c) => {
   if (l.admin !== me) return err(c, 403, 'forbidden', 'Only the league admin can set the round schedule');
   const n = Number(c.req.param('n'));
   if (!Number.isInteger(n) || n < 1 || n > D.roundCountFor[l.duration]) return err(c, 404, 'not_found', 'No such round');
-  const info = D.round(l, n);
-  if (info.status === 'closed') return err(c, 409, 'round_closed', `Round ${n} is over`);
   const b = await c.req.json<C.SetRoundScheduleRequest>().catch(() => null);
-  const checkin = Date.parse(b?.checkinDueAt ?? '');
-  const voting = Date.parse(b?.votingClosesAt ?? '');
-  if (Number.isNaN(checkin) || Number.isNaN(voting))
-    return err(c, 400, 'invalid_request', 'checkinDueAt and votingClosesAt must be ISO 8601 times');
-  const start = Date.parse(info.startsAt);
-  const WEEK = 7 * 24 * 60 * 60 * 1000;
-  if (checkin <= start || checkin > start + WEEK)
-    return err(c, 400, 'invalid_request', 'checkinDueAt must fall within the round\'s week');
-  if (voting <= checkin || voting > checkin + WEEK)
-    return err(c, 400, 'invalid_request', 'votingClosesAt must be after checkinDueAt, within 7 days');
-  if (info.status === 'voting' && checkin !== Date.parse(info.checkinDueAt))
-    return err(c, 409, 'round_closed', 'Check-ins have closed; only votingClosesAt can change');
-  if (voting <= D.NOW) return err(c, 400, 'invalid_request', 'votingClosesAt must be in the future');
-  D.schedules.set(`${l.id}:${n}`, { checkinDueAt: checkin, votingClosesAt: voting });
+  const v = R.validateSchedule(l, n, D.schedules.get(`${l.id}:${n}`), b, D.NOW);
+  if (!v.ok) return err(c, v.code === 'round_closed' ? 409 : 400, v.code, v.message);
+  D.schedules.set(`${l.id}:${n}`, { checkinDueAt: v.checkinDueAt, votingClosesAt: v.votingClosesAt });
   return c.json<C.SetRoundScheduleResponse>(D.round(l, n));
 });
 
@@ -453,17 +441,16 @@ app.post('/leagues/:id/rounds/:n/vote', async (c) => {
   const n = Number(c.req.param('n'));
   const info = n >= 1 && n <= D.roundCountFor[l.duration] ? D.round(l, n) : undefined;
   if (!info) return err(c, 404, 'not_found', 'No such round');
-  if (info.status !== 'voting') return err(c, 409, 'round_closed', `Round ${n} is not in voting (${info.status})`);
-  if (myBallot(l.id, n, me)) return err(c, 409, 'conflict', 'Already voted this round');
   const b = await c.req.json<C.VoteRequest>().catch(() => null);
-  const picks = b ? [b.first, b.second, b.third] : [];
-  const entries = roundCheckins(l.id, n);
-  const valid =
-    picks.length === 3 &&
-    new Set(picks).size === 3 &&
-    picks.every((id) => entries.some((x) => x.id === id && x.author !== me));
-  if (!valid) return err(c, 400, 'invalid_request', 'Pick three different check-ins from this round, none your own');
-  D.ballots.push({ leagueId: l.id, round: n, voter: me, first: b!.first, second: b!.second, third: b!.third });
+  const v = R.validateBallot({
+    body: b,
+    voter: me,
+    status: info.status,
+    checkins: roundCheckins(l.id, n),
+    alreadyVoted: !!myBallot(l.id, n, me),
+  });
+  if (!v.ok) return err(c, v.code === 'invalid_request' ? 400 : 409, v.code, v.message);
+  D.ballots.push({ leagueId: l.id, round: n, voter: me, first: v.first, second: v.second, third: v.third });
   return c.body(null, 204);
 });
 

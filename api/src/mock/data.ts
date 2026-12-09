@@ -1,7 +1,8 @@
 // In-memory sample data for the mock API. It matches the screen mockups.
 // State lives in module memory, so it resets when the Worker restarts.
 
-import type { Actor, Duration, LeagueMode, Period, Theme, Visibility, RoundInfo, RoundStatus } from '../contract';
+import type { Actor, Duration, LeagueMode, Period, Theme, Visibility, RoundInfo } from '../contract';
+import * as R from '../rounds';
 
 const DAY = 24 * 60 * 60 * 1000;
 
@@ -21,7 +22,7 @@ export const MONDAY = thisMonday();
 export const NOW = MONDAY + 1.5 * DAY;
 export const iso = (t: number) => new Date(t).toISOString();
 
-export const roundCountFor: Record<Duration, number> = { month: 4, quarter: 13, annual: 52 };
+export const roundCountFor = R.roundCountFor;
 
 // ---------- people ----------
 
@@ -175,25 +176,7 @@ export const leagues: MockLeague[] = [
 export const schedules = new Map<string, { checkinDueAt: number; votingClosesAt: number }>();
 
 export function round(l: MockLeague, n: number): RoundInfo {
-  const startsAt = l.startsAt + (n - 1) * 7 * DAY;
-  const custom = schedules.get(`${l.id}:${n}`);
-  const checkinDueAt = custom?.checkinDueAt ?? startsAt + 6 * DAY + 21 * 60 * 60 * 1000; // default Sunday 21:00
-  const votingOpensAt = checkinDueAt;
-  const votingClosesAt = custom?.votingClosesAt ?? startsAt + 9 * DAY + 21 * 60 * 60 * 1000; // default following Wednesday 21:00
-  let status: RoundStatus = 'closed';
-  if (NOW < startsAt) status = 'upcoming';
-  else if (NOW < checkinDueAt) status = 'checkin';
-  else if (NOW < votingClosesAt) status = 'voting';
-  return {
-    n,
-    of: roundCountFor[l.duration],
-    status,
-    startsAt: iso(startsAt),
-    checkinDueAt: iso(checkinDueAt),
-    votingOpensAt: iso(votingOpensAt),
-    votingClosesAt: iso(votingClosesAt),
-    customSchedule: !!custom,
-  };
+  return R.roundInfo(l, n, schedules.get(`${l.id}:${n}`), NOW);
 }
 
 export function rounds(l: MockLeague): RoundInfo[] {
@@ -201,10 +184,7 @@ export function rounds(l: MockLeague): RoundInfo[] {
 }
 
 /** Newest round that has started (1 if none has). */
-export function currentRoundN(l: MockLeague): number {
-  const started = rounds(l).filter((r) => r.status !== 'upcoming');
-  return started.length ? started[started.length - 1].n : 1;
-}
+export const currentRoundN = (l: MockLeague): number => R.currentRoundN(rounds(l));
 
 // ---------- goals ----------
 
