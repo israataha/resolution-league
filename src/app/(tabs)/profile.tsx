@@ -1,6 +1,7 @@
 import { router } from 'expo-router';
 import { Alert, Platform, StyleSheet, View } from 'react-native';
 
+import { ApiRequestError } from '@/api/client';
 import type { Award, ProfileResponse } from '@/api/contract';
 import { useProfile } from '@/api/hooks';
 import { useSession } from '@/auth/session';
@@ -24,42 +25,55 @@ export default function ProfileScreen() {
     ]);
   };
 
-  if (profile.error) return <Screen><ErrorState error={profile.error} onRetry={profile.refetch} /></Screen>;
-  if (!profile.data) return <Screen><LoadingState /></Screen>;
+  // Who you are comes from sign-in, so the header always shows. Awards and leagues load
+  // separately; if that fails, only that part says so. A 404 means the API has no profile
+  // for you yet (for example a new account), which is the same as having none.
+  const person = profile.data?.actor ?? actor;
+  const notFound = profile.error instanceof ApiRequestError && profile.error.status === 404;
+  const p = profile.data ?? (notFound ? { awards: [], leagues: [] } : undefined);
 
-  const p = profile.data;
   return (
     <Screen refreshing={profile.isRefetching} onRefresh={profile.refetch}>
-      <View style={styles.header}>
-        <Avatar actor={p.actor} size={96} />
-        <Heading size={28} accessibilityRole="header">
-          {displayName(p.actor)}
-        </Heading>
-        <Body muted>
-          @{p.actor.handle}
-          {p.actor.pronouns ? ` · ${p.actor.pronouns}` : ''}
-        </Body>
-        {p.actor.description ? <Body style={styles.bio}>{p.actor.description}</Body> : null}
-      </View>
-
-      <Heading accessibilityRole="header">Awards</Heading>
-      {p.awards.length ? (
-        <View style={styles.awards}>
-          {p.awards.map((a) => (
-            <AwardCard key={a.id} award={a} />
-          ))}
+      {person ? (
+        <View style={styles.header}>
+          <Avatar actor={person} size={96} />
+          <Heading size={28} accessibilityRole="header">
+            {displayName(person)}
+          </Heading>
+          <Body muted>
+            @{person.handle}
+            {person.pronouns ? ` · ${person.pronouns}` : ''}
+          </Body>
+          {person.description ? <Body style={styles.bio}>{person.description}</Body> : null}
         </View>
-      ) : (
-        <EmptyState art="none" icon="sprout" title="No awards yet" message="League admins hand out awards at the end of a league." />
-      )}
+      ) : null}
 
-      <Heading accessibilityRole="header" style={{ marginTop: 8 }}>
-        Leagues
-      </Heading>
-      {p.leagues.length ? (
-        p.leagues.map((l) => <LeagueRow key={l.id} league={l} />)
+      {p ? (
+        <>
+          <Heading accessibilityRole="header">Awards</Heading>
+          {p.awards.length ? (
+            <View style={styles.awards}>
+              {p.awards.map((a) => (
+                <AwardCard key={a.id} award={a} />
+              ))}
+            </View>
+          ) : (
+            <EmptyState art="none" icon="sprout" title="No awards yet" message="League admins hand out awards at the end of a league." />
+          )}
+
+          <Heading accessibilityRole="header" style={{ marginTop: 8 }}>
+            Leagues
+          </Heading>
+          {p.leagues.length ? (
+            p.leagues.map((l) => <LeagueRow key={l.id} league={l} />)
+          ) : (
+            <EmptyState art="none" icon="mountain-flag" title="No leagues yet" />
+          )}
+        </>
+      ) : profile.error ? (
+        <ErrorState error={profile.error} onRetry={profile.refetch} />
       ) : (
-        <EmptyState art="none" icon="mountain-flag" title="No leagues yet" />
+        <LoadingState />
       )}
 
       <Button title="Sign out" variant="secondary" onPress={confirmSignOut} style={{ marginTop: 16 }} />
