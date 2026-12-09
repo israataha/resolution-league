@@ -2,7 +2,7 @@ import * as Clipboard from 'expo-clipboard';
 import { router, useLocalSearchParams } from 'expo-router';
 import * as WebBrowser from 'expo-web-browser';
 import { useState } from 'react';
-import { KeyboardAvoidingView, Platform, Pressable, StyleSheet, TextInput, View, useWindowDimensions } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, TextInput, View, useWindowDimensions } from 'react-native';
 import { SvgXml } from 'react-native-svg';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -21,6 +21,10 @@ export default function SignInScreen() {
   const { next } = useLocalSearchParams<{ next?: string }>();
   const { width, height } = useWindowDimensions();
   const insets = useSafeAreaInsets();
+  // Short screens (an open iPhone Duo, landscape, the keyboard up) get a smaller logo and title.
+  // Wide ones put the logo beside the form.
+  const wide = width >= 700 && width > height;
+  const compact = height < 760;
   const [askHandle, setAskHandle] = useState(false);
   const [handle, setHandle] = useState(USE_IN_APP_MOCK ? 'you.bsky.social' : '');
   const [busy, setBusy] = useState(false);
@@ -53,20 +57,35 @@ export default function SignInScreen() {
   return (
     <View style={styles.page}>
       <SvgXml xml={SPLASH_BACKGROUND} width={width} height={height} preserveAspectRatio="xMidYMax slice" style={StyleSheet.absoluteFill} />
-      <KeyboardAvoidingView
-        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-        style={[styles.content, { paddingTop: insets.top + height * 0.1, paddingBottom: insets.bottom + 24 }]}>
-        <View style={styles.hero}>
-          <BrandMark size={150} />
-          <Heading size={48} style={styles.title}>
+      {/* A ScrollView that iOS insets for the keyboard, rather than KeyboardAvoidingView: it keeps working
+          when the app runs in a window smaller than the screen (iPad, an open iPhone Duo), where the
+          keyboard's screen frame doesn't line up with the app's. */}
+      <ScrollView
+        style={StyleSheet.absoluteFill}
+        automaticallyAdjustKeyboardInsets
+        keyboardShouldPersistTaps="handled"
+        keyboardDismissMode="interactive"
+        contentContainerStyle={[
+          styles.content,
+          wide && styles.contentWide,
+          {
+            paddingTop: insets.top + (compact ? 16 : height * 0.08),
+            paddingBottom: insets.bottom + 24,
+            paddingLeft: insets.left + 24,
+            paddingRight: insets.right + 24,
+          },
+        ]}>
+        <View style={[styles.hero, wide && styles.heroWide]}>
+          <BrandMark size={compact ? 88 : 150} />
+          <Heading size={compact ? 36 : 48} style={[styles.title, compact && { lineHeight: 38 }]}>
             Resolution{'\n'}League
           </Heading>
-          <Body size={17} weight="medium" style={styles.center}>
+          <Body size={compact ? 15 : 17} weight="medium" style={styles.center}>
             Set goals with friends.{'\n'}Check in every week. Vote for the best.
           </Body>
         </View>
 
-        <View style={styles.actions}>
+        <View style={[styles.actions, wide && styles.actionsWide]}>
           {askHandle ? (
             <>
               <Body weight="bold" size={14}>
@@ -137,14 +156,17 @@ export default function SignInScreen() {
             onPress={() => WebBrowser.openBrowserAsync(GET_ATMOSPHERE_ACCOUNT_URL)}
           />
         </View>
-      </KeyboardAvoidingView>
+      </ScrollView>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
   page: { flex: 1, backgroundColor: brand.cream },
-  content: { flex: 1, paddingHorizontal: 24, justifyContent: 'space-between' },
+  content: { flexGrow: 1, justifyContent: 'space-between', gap: 24, width: '100%', maxWidth: 480, alignSelf: 'center' },
+  contentWide: { maxWidth: 960, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 48 },
+  heroWide: { flex: 1 },
+  actionsWide: { flex: 1, maxWidth: 420 },
   hero: { alignItems: 'center', gap: 12 },
   title: { textAlign: 'center', lineHeight: 50 },
   center: { textAlign: 'center' },

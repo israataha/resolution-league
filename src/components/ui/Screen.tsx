@@ -21,16 +21,31 @@ type ScreenProps = {
   padTop?: boolean;
 };
 
+/**
+ * Widest a page column gets. On wide screens (an open iPhone Duo, iPad, landscape) the
+ * column stays this wide and centred instead of stretching rows across the screen.
+ */
+export const CONTENT_MAX_WIDTH = 640;
+
+/**
+ * Some windows report no top safe area (an iPhone app on an iPhone Duo or iPad), which would put the
+ * header against the window's rounded top edge. Keep at least this much room.
+ */
+const MIN_TOP_GAP = 16;
+
 /** Cream page with a scrolling column, safe-area padding and pull to refresh. */
 export function Screen({ children, header, footer, refreshing, onRefresh, padTop = true }: ScreenProps) {
   const insets = useSafeAreaInsets();
   return (
-    <View style={[styles.page, { paddingTop: padTop ? insets.top : 0 }]}>
+    <View style={[styles.page, { paddingTop: padTop ? Math.max(insets.top, MIN_TOP_GAP) : 0, paddingLeft: insets.left, paddingRight: insets.right }]}>
       {header}
       <ScrollView
         style={styles.scroll}
         contentContainerStyle={[styles.content, !footer && { paddingBottom: insets.bottom + 24 }]}
         keyboardShouldPersistTaps="handled"
+        // Keeps the focused field above the keyboard; drag down to dismiss and reach a pinned footer.
+        automaticallyAdjustKeyboardInsets
+        keyboardDismissMode="interactive"
         refreshControl={
           onRefresh ? (
             <RefreshControl refreshing={!!refreshing} onRefresh={onRefresh} tintColor={brand.deepCoral} />
@@ -38,7 +53,11 @@ export function Screen({ children, header, footer, refreshing, onRefresh, padTop
         }>
         {children}
       </ScrollView>
-      {footer ? <View style={[styles.footer, { paddingBottom: insets.bottom + 12 }]}>{footer}</View> : null}
+      {footer ? (
+        <View style={[styles.footer, { paddingBottom: insets.bottom + 12 }]}>
+          <View style={styles.column}>{footer}</View>
+        </View>
+      ) : null}
     </View>
   );
 }
@@ -152,9 +171,10 @@ export function EmptyState({
 const styles = StyleSheet.create({
   page: { flex: 1, backgroundColor: brand.cream },
   scroll: { flex: 1 },
-  content: { paddingHorizontal: 20, paddingTop: 8, gap: 12 },
+  content: { paddingHorizontal: 20, paddingTop: 8, gap: 12, width: '100%', maxWidth: CONTENT_MAX_WIDTH, alignSelf: 'center' },
+  column: { width: '100%', maxWidth: CONTENT_MAX_WIDTH - 40, alignSelf: 'center' },
   footer: { paddingHorizontal: 20, paddingTop: 12, backgroundColor: brand.cream, borderTopWidth: 1.5, borderTopColor: brand.stone },
-  header: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 20, paddingTop: 8, paddingBottom: 12 },
+  header: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 20, paddingTop: 8, paddingBottom: 12, width: '100%', maxWidth: CONTENT_MAX_WIDTH, alignSelf: 'center' },
   backWrap: { alignSelf: 'flex-start' },
   state: { alignItems: 'center', justifyContent: 'center', gap: 12, paddingVertical: 48, paddingHorizontal: 24 },
   center: { textAlign: 'center' },

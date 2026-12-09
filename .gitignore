@@ -39,3 +39,6 @@ yarn-error.*
 # generated native folders
 /ios
 /android
+
+# Expo Simulators session (holds a token)
+.env.eas-simulator
