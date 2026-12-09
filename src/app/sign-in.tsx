@@ -1,8 +1,10 @@
 import { useState } from 'react';
+import * as Clipboard from 'expo-clipboard';
 import { ActivityIndicator, KeyboardAvoidingView, Linking, Platform, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 
 import { Icon } from '@/components/icons/Icon';
 import { useSession } from '@/auth/session';
+import { DEMO_ACCOUNTS, type DemoAccount } from '@/constants/demoAccounts';
 import { GET_ATMOSPHERE_ACCOUNT_URL } from '@/constants/links';
 import { brand, fonts } from '@/theme/brand';
 
@@ -11,6 +13,7 @@ export default function SignInScreen() {
   const [handle, setHandle] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [copied, setCopied] = useState<string | null>(null);
 
   async function submit() {
     if (!handle.trim() || busy) return;
@@ -22,6 +25,15 @@ export default function SignInScreen() {
       setError(e instanceof Error ? e.message : 'Sign-in failed.');
     } finally {
       setBusy(false);
+    }
+  }
+
+  async function pickDemo(account: DemoAccount) {
+    setHandle(account.handle);
+    setError(null);
+    if (account.password) {
+      await Clipboard.setStringAsync(account.password, { android: { isSensitive: true } });
+      setCopied(account.handle);
     }
   }
 
@@ -59,6 +71,22 @@ export default function SignInScreen() {
         <Pressable onPress={() => Linking.openURL(GET_ATMOSPHERE_ACCOUNT_URL)} accessibilityRole="link">
           <Text style={styles.link}>Get an Atmosphere account</Text>
         </Pressable>
+
+        {/* Demo accounts: remove before launch (see src/constants/demoAccounts.ts). */}
+        <Text style={styles.label}>Demo accounts</Text>
+        <View style={styles.chips}>
+          {DEMO_ACCOUNTS.map((a) => (
+            <Pressable
+              key={a.handle}
+              onPress={() => pickDemo(a)}
+              accessibilityRole="button"
+              accessibilityLabel={`Use demo account ${a.name}`}
+              style={[styles.chip, handle === a.handle && styles.chipActive]}>
+              <Text style={[styles.chipText, handle === a.handle && { color: brand.white }]}>{a.name}</Text>
+            </Pressable>
+          ))}
+        </View>
+        {copied === handle && <Text style={styles.hint}>Password copied. Paste it on the sign-in page.</Text>}
       </View>
     </KeyboardAvoidingView>
   );
@@ -82,6 +110,11 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16,
     paddingVertical: 14,
   },
+  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  chip: { borderWidth: 1, borderColor: brand.stone, backgroundColor: brand.white, borderRadius: 999, paddingHorizontal: 14, paddingVertical: 8 },
+  chipActive: { backgroundColor: brand.deepCoral, borderColor: brand.deepCoral },
+  chipText: { fontFamily: fonts.bodyMedium, fontSize: 14, color: brand.ink },
+  hint: { fontFamily: fonts.body, fontSize: 13, color: brand.ink, opacity: 0.75 },
   error: { fontFamily: fonts.body, fontSize: 14, color: brand.deepCoral },
   button: { backgroundColor: brand.deepCoral, borderRadius: 12, paddingVertical: 15, alignItems: 'center' },
   disabled: { opacity: 0.5 },
