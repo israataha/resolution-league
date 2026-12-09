@@ -1,10 +1,11 @@
+import leagueSchema from '../../lexicons/com/resolutionleague/leagueInfo.json';
 import type { AppDeps } from '../app';
 import type * as C from '../contract';
 import * as D from '../db';
 import * as R from '../rounds';
 import * as S from '../records';
 import { withMutationLock } from '../db/mutations';
-import { action, actor, cachedActors, admin, choice, fail, iso, league, memberLeague, object, optionalText, roundNumber, routeApp, text } from './common';
+import { action, actor, cachedActors, admin, choice, fail, iso, league, memberLeague, object, recordText, roundNumber, routeApp, text } from './common';
 
 export const themes: C.Theme[] = [
   { id: 'reading', name: 'Reading', category: 'reading', sharedGoal: 'Read 4 books this quarter' },
@@ -71,10 +72,11 @@ export function leaguesRoutes(deps: AppDeps) {
     const did = c.get('did');
     const startsAt = text(b.startsAt, 'startsAt', 64), startTime = Date.parse(startsAt);
     if (!/^\d{4}-\d\d-\d\dT.*(?:Z|[+-]\d\d:\d\d)$/.test(startsAt) || !Number.isFinite(startTime)) fail(400, 'invalid_request', 'startsAt must be an ISO timestamp with a timezone.');
+    const fields = leagueSchema.defs.main.record.properties;
     const request: C.CreateLeagueRequest = {
-      name: text(b.name, 'name', 120), description: b.description === '' ? '' : text(b.description, 'description'), icon: optionalText(b.icon, 'icon', 200),
+      name: recordText(b.name, 'name', fields.name), description: b.description === '' ? '' : recordText(b.description, 'description', fields.description), icon: b.icon === undefined ? undefined : recordText(b.icon, 'icon', fields.icon),
       duration: choice(b.duration, ['month', 'quarter', 'annual'] as const, 'duration'), startsAt: new Date(startTime).toISOString(),
-      mode: choice(b.mode, ['theme', 'ownGoals'] as const, 'mode'), visibility: choice(b.visibility, ['open', 'inviteOnly'] as const, 'visibility'), themeId: optionalText(b.themeId, 'themeId', 100),
+      mode: choice(b.mode, ['theme', 'ownGoals'] as const, 'mode'), visibility: choice(b.visibility, ['open', 'inviteOnly'] as const, 'visibility'), themeId: b.themeId === undefined ? undefined : recordText(b.themeId, 'themeId', fields.themeId),
     };
     if (startTime + R.roundCountFor[request.duration] * R.WEEK <= deps.now()) fail(400, 'invalid_request', 'The league must not already be finished.');
     const theme = request.mode === 'theme' ? themes.find(t => t.id === request.themeId) : undefined;

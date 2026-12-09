@@ -1,3 +1,4 @@
+import { isValidTid } from '@atproto/syntax';
 import assert from 'node:assert/strict';
 import { Hono } from 'hono';
 import type * as C from '../src/contract';
@@ -36,12 +37,25 @@ await D.insertLeague(t.deps.db, { id: 'league', uri: space, name: 'Shared league
 for (const did of dids.slice(1, 3)) await D.joinLeague(t.deps.db, { leagueId: 'league', did, membershipUri: `member-${did}` });
 await D.insertLeague(t.deps.db, { id: 'secret', uri: S.spaceRef(dids[1], 'secret'), name: 'Secret league', duration: 'month', mode: 'ownGoals', visibility: 'inviteOnly',
   startsAt: '2027-01-04T00:00:00.000Z', adminDid: dids[1], membershipUri: 'm2' });
-const award = { subjectDid: dids[1], title: 'Most consistent', description: 'Kept showing up' };
+const award = { subjectDid: dids[1], title: '😀'.repeat(40), description: '😀'.repeat(300) };
 assert.equal((await app.request('/profiles/did:plc:bob')).status, 401);
 assert.equal((await request('/leagues/league/awards', 1, award)).status, 403);
 assert.equal((await request('/leagues/league/awards', 3, award)).status, 403);
 assert.equal((await request('/leagues/league/awards', 0, { ...award, subjectDid: dids[3] })).status, 400);
 for (const body of [{}, { ...award, title: '' }, { ...award, title: 123 }, { ...award, description: false }]) assert.equal((await request('/leagues/league/awards', 0, body)).status, 400);
+const cluster = 'a' + '\u0301'.repeat(5);
+for (const fields of [
+  { title: 'a'.repeat(41) }, { title: cluster.repeat(37) },
+  { description: 'a'.repeat(301) }, { description: cluster.repeat(273) },
+]) {
+  assert.equal((await request('/leagues/league/awards', 0, { ...award, ...fields })).status, 400);
+}
+for (const legacyName of ['a'.repeat(81), cluster.repeat(73)]) {
+  await t.deps.db.prepare('UPDATE leagues SET name = ? WHERE id = ?').bind(legacyName, 'league').run();
+  assert.equal((await request('/leagues/league/awards', 0, award)).status, 409);
+}
+await t.deps.db.prepare('UPDATE leagues SET name = ? WHERE id = ?').bind('😀'.repeat(80), 'league').run();
+assert.deepEqual(pds.calls.slice(), [], 'invalid awards never contact the PDS');
 assert.equal(pds.records.size, 0, 'rejected requests have no PDS side effects');
 const res = await request('/leagues/league/awards', 0, award);
 assert.equal(res.status, 201, await res.clone().text());
@@ -49,8 +63,8 @@ const created = await res.json() as C.Award;
 assert.equal(created.subject.did, dids[1]);
 assert.equal(created.league.id, 'league');
 assert.equal(created.title, award.title);
-assert.ok(pds.records.has(S.recordUri(space, dids[0], S.COLLECTIONS.award, created.id)));
-assert.ok(pds.records.has(S.recordUri(personalSpace(dids[1]), dids[1], S.COLLECTIONS.award, created.id)), 'award copied to recipient private Space');
+assert.ok(pds.records.has(created.uri));
+assert.ok(pds.records.has(S.recordUri(personalSpace(dids[1]), dids[1], S.COLLECTIONS.award, S.rkeyOf(created.uri))), 'award copied to recipient private Space');
 assert.equal((await D.listAwardsFor(t.deps.db, dids[1])).length, 1);
 await D.putAward(t.deps.db, { id: 'secret-award', uri: 'secret-award-uri', leagueId: 'secret', subjectDid: dids[1], title: 'Secret award' });
 const own = await (await request('/profiles/did:plc:bob', 1)).json() as C.ProfileResponse;
@@ -134,3 +148,5 @@ try {
   assert.equal((await D.listAwardsFor(originalDb, dids[1])).length, 4, 'underlying committed index remains valid');
 } finally { console.error = originalConsoleError; }
 console.log('award lost-response recovery OK: PDS failures compensated, committed/unknown D1 state preserved');
+
+for (const record of pds.records.values()) { if (record.value.$type === S.COLLECTIONS.award) assert.ok(isValidTid(S.rkeyOf(record.uri))); }

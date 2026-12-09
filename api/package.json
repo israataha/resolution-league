@@ -31,7 +31,8 @@
     "@atproto/jwk-jose": "^0.2.5",
     "@atproto/oauth-client": "^0.10.2",
     "@atproto/syntax": "^0.8.0",
-    "hono": "^4.13.24"
+    "hono": "^4.13.24",
+    "@atproto/common-web": "^0.5.22"
   },
   "devDependencies": {
     "@atproto/lexicon": "^0.7.24",

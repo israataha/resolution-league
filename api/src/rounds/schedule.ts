@@ -55,6 +55,14 @@ export type ScheduleResult = ({ ok: true } & CustomSchedule) | ({ ok: false } & 
 
 const fail = (code: ScheduleError['code'], message: string): ScheduleResult => ({ ok: false, code, message });
 
+function parseDeadline(value: unknown): number {
+  if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?(?:Z|[+-]\d{2}:\d{2})$/i.test(value)) return NaN;
+  const date = value.slice(0, 10);
+  const midnight = Date.parse(date + 'T00:00:00Z');
+  if (!Number.isFinite(midnight) || new Date(midnight).toISOString().slice(0, 10) !== date) return NaN;
+  return Date.parse(value);
+}
+
 /**
  * Checks an admin's SetRoundScheduleRequest for round `n`. `code` maps to HTTP:
  * invalid_request -> 400, round_closed -> 409. The caller checks that n exists.
@@ -69,8 +77,8 @@ export function validateSchedule(
   const info = roundInfo(league, n, current, now);
   if (info.status === 'closed') return fail('round_closed', `Round ${n} is over`);
 
-  const checkin = typeof body?.checkinDueAt === 'string' ? Date.parse(body.checkinDueAt) : NaN;
-  const voting = typeof body?.votingClosesAt === 'string' ? Date.parse(body.votingClosesAt) : NaN;
+  const checkin = parseDeadline(body?.checkinDueAt);
+  const voting = parseDeadline(body?.votingClosesAt);
   if (Number.isNaN(checkin) || Number.isNaN(voting))
     return fail('invalid_request', 'checkinDueAt and votingClosesAt must be ISO 8601 times');
 

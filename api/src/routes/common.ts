@@ -29,6 +29,26 @@ export function text(v: unknown, field: string, max = 5000): string {
   if (typeof v !== 'string' || !v.trim() || v.length > max) fail(400, 'invalid_request', `${field} must be nonempty text (at most ${max} characters).`);
   return v.trim();
 }
+const encoder = new TextEncoder();
+const segmenter = new Intl.Segmenter(undefined, { granularity: 'grapheme' });
+
+export function fitsRecordText(value: string, limit: { maxLength: number; maxGraphemes?: number }) {
+  if (value.length > limit.maxLength || encoder.encode(value).length > limit.maxLength) return false;
+  if (limit.maxGraphemes === undefined || value.length <= limit.maxGraphemes) return true;
+  const segments = segmenter.segment(value)[Symbol.iterator]();
+  for (let count = 0; count <= limit.maxGraphemes; count++) {
+    if (segments.next().done) return true;
+  }
+  return false;
+}
+
+export function recordText(value: unknown, field: string, limit: { maxLength: number; maxGraphemes?: number }): string {
+  if (typeof value !== 'string' || !value.trim()) fail(400, 'invalid_request', `${field} must be nonempty text.`);
+  const normalized = value.trim();
+  if (!fitsRecordText(normalized, limit)) fail(400, 'invalid_request', `${field} exceeds the length limit.`);
+  return normalized;
+}
+
 export function optionalText(v: unknown, field: string, max = 5000): string | undefined {
   return v === undefined ? undefined : text(v, field, max);
 }
