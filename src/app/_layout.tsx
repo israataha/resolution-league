@@ -1,3 +1,4 @@
+import { CheckinFeedbackProvider } from '@/components/CheckinFeedback';
 import { DesktopSidebar } from '@/components/web/DesktopSidebar';
 import { useDesktop } from '@/components/web/useDesktop';
 import { DMSans_400Regular, DMSans_500Medium, DMSans_700Bold } from '@expo-google-fonts/dm-sans';
@@ -44,7 +45,7 @@ export default function RootLayout() {
     <SessionProvider>
       <ThemeProvider value={theme}>
         <StatusBar style="dark" />
-        <RootNavigator />
+        <CheckinFeedbackProvider><RootNavigator /></CheckinFeedbackProvider>
       </ThemeProvider>
     </SessionProvider>
   );

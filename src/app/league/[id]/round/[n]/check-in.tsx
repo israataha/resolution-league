@@ -1,3 +1,4 @@
+import { useCheckinFeedback } from '@/components/CheckinFeedback';
 import { WebCheckIn } from '@/components/web/WebCheckIn';
 import { useDesktop } from '@/components/web/useDesktop';
 import * as ImagePicker from 'expo-image-picker';
@@ -30,6 +31,7 @@ export default function CheckInScreen() {
   const league = useLeague(id);
   const details = useRound(id, round);
   const checkin = useCheckin();
+  const celebrate = useCheckinFeedback();
   const [mood, setMood] = useState<Mood | null>(null);
   const [link, setLink] = useState('');
   const [text, setText] = useState('');
@@ -92,7 +94,7 @@ export default function CheckInScreen() {
         input: { goalId: goal.id, mood, text: text.trim(), links: link.trim() ? [link.trim()] : [], images: photos },
       },
       {
-        onSuccess: () => router.back(),
+        onSuccess: () => { celebrate(); if (router.canGoBack()) router.back(); else router.replace(`/league/${id}/round/${round}`); },
         onError: (e) => setError(e instanceof ApiRequestError ? e.body.message : e.message),
       },
     );
