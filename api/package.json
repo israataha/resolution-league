@@ -14,9 +14,14 @@
     "test:db": "tsx scripts/db-test.ts",
     "test:app": "tsx scripts/app-test.ts",
     "test:records": "tsx scripts/records-test.ts",
-    "test": "npm run smoke && npm run test:auth && npm run test:rounds && npm run test:db && npm run test:app && npm run test:records",
+    "test": "npm run smoke && npm run test:auth && npm run test:rounds && npm run test:db && npm run test:app && npm run test:records && npm run test:leagues && npm run test:goals && npm run test:routes && npm run test:awards && npm run test:annual",
     "dev:real": "wrangler dev --var AUTH_MODE:atproto",
-    "db:migrate:local": "wrangler d1 migrations apply resolution-league-dev --local"
+    "db:migrate:local": "wrangler d1 migrations apply resolution-league-dev --local",
+    "test:leagues": "tsx scripts/leagues-test.ts",
+    "test:goals": "tsx scripts/goals-test.ts",
+    "test:routes": "tsx scripts/rounds-routes-test.ts",
+    "test:awards": "tsx scripts/awards-test.ts",
+    "test:annual": "tsx scripts/annual-test.ts"
   },
   "keywords": [],
   "author": "",
@@ -29,6 +34,7 @@
     "hono": "^4.13.24"
   },
   "devDependencies": {
+    "@atproto/lexicon": "^0.7.24",
     "@cloudflare/workers-types": "^5.20261208.1",
     "@types/node": "^26.6.11",
     "tsx": "^4.23.15",

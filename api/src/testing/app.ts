@@ -20,7 +20,7 @@ export interface TestApp {
   signIn(did: string, actor?: { handle?: string; displayName?: string }): Promise<{ token: string; headers: Record<string, string> }>;
 }
 
-export function createTestApp(opts: { now?: number; atproto?: Partial<AtprotoAuth> } = {}): TestApp {
+export function createTestApp(opts: { now?: number; atproto?: Partial<AtprotoAuth>; spaceReader?: AppDeps['spaceReader'] } = {}): TestApp {
   const clock = { now: opts.now ?? Date.parse('2027-01-05T12:00:00.000Z') };
   const actors = new Map<string, { handle?: string; displayName?: string }>();
   const atproto: AtprotoAuth = {
@@ -52,6 +52,7 @@ export function createTestApp(opts: { now?: number; atproto?: Partial<AtprotoAut
     spaces: { ensure: async () => {} },
     db: freshDb(),
     now: () => clock.now,
+    spaceReader: opts.spaceReader,
   };
   return {
     app: buildApp(deps),

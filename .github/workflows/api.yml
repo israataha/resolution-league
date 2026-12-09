@@ -1,7 +1,7 @@
 name: API
 
 # Not enabled until this file is pushed to the default branch and the secrets/variables below exist.
-# Secrets: CLOUDFLARE_API_TOKEN, CLOUDFLARE_ACCOUNT_ID. Variable: STAGING_ORIGIN (https origin, no trailing path).
+# Secrets: CLOUDFLARE_API_TOKEN, CLOUDFLARE_ACCOUNT_ID. Variables: STAGING_ORIGIN, PRODUCTION_ORIGIN (https origins, no trailing path).
 # The ATPROTO_SIGNING_JWK secret is created by hand once per env (api/DEPLOY.md); this workflow never touches it.
 
 on:
@@ -58,7 +58,9 @@ jobs:
           apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           workingDirectory: api
-          command: deploy --env staging
+          command: |
+            d1 migrations apply resolution-league-staging --remote --env staging
+            deploy --env staging
       - name: Verify staging
         env:
           VERIFY_ORIGIN: ${{ vars.STAGING_ORIGIN }}
@@ -84,7 +86,9 @@ jobs:
           apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           workingDirectory: api
-          command: deploy --env production
+          command: |
+            d1 migrations apply resolution-league-production --remote --env production
+            deploy --env production
       - name: Verify production
         env:
           VERIFY_ORIGIN: ${{ vars.PRODUCTION_ORIGIN }}

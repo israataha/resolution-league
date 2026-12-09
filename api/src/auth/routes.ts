@@ -19,6 +19,8 @@ export const PENDING_TTL = 10 * 60_000;
 
 export interface AuthDeps {
   origin: string;
+  /** Exact extra callback URIs configured by the operator (e.g. Expo Go or localhost web demo). */
+  redirectUris?: string[];
   atproto: AtprotoAuth;
   sessions: Store<AppSession>;
   pending: Store<PendingLogin>;
@@ -67,8 +69,8 @@ export function authRoutes(deps: AuthDeps) {
 
   app.post('/auth/login', async (c) => {
     const b = await c.req.json<Partial<C.LoginRequest>>().catch(() => null);
-    if (!b?.handle || !b.redirectUri) return fail(c, 400, 'invalid_request', 'handle and redirectUri are required');
-    if (!redirectAllowed(b.redirectUri, origin)) return fail(c, 400, 'invalid_request', 'redirectUri is not allowed');
+    if (typeof b?.handle !== 'string' || !b.handle.trim() || typeof b.redirectUri !== 'string' || !b.redirectUri) return fail(c, 400, 'invalid_request', 'handle and redirectUri are required');
+    if (!redirectAllowed(b.redirectUri, origin, deps.redirectUris)) return fail(c, 400, 'invalid_request', 'redirectUri is not allowed');
     const id = nonce();
     await pending.set(id, { redirectUri: b.redirectUri });
     try {
@@ -86,6 +88,7 @@ export function authRoutes(deps: AuthDeps) {
     const id = await atproto.peekState(params);
     const login = id ? await pending.take(id) : undefined;
     if (!login) return c.json<C.ApiError>({ error: 'invalid_request', message: 'Sign-in expired. Start again.' }, 400);
+    if (!redirectAllowed(login.redirectUri, origin, deps.redirectUris)) return fail(c, 400, 'invalid_request', 'redirectUri is no longer allowed');
     const back = (q: Record<string, string>) => {
       const url = new URL(login.redirectUri);
       for (const [k, v] of Object.entries(q)) url.searchParams.set(k, v);

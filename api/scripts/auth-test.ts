@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { Hono } from 'hono';
 import type { AtprotoAuth } from '../src/auth/atproto';
 import { authRoutes, requireSession, type AppSession } from '../src/auth/routes';
-import { redirectAllowed } from '../src/auth/config';
+import { authRedirectUris, redirectAllowed } from '../src/auth/config';
 import { expiringStore } from '../src/auth/store';
 import mock from '../src/mock/app';
 import { createPersonalSpaces, PERSONAL_SPACE_TYPE } from '../src/auth/spaces';
@@ -54,6 +54,53 @@ assert.equal((await post('/auth/login', { handle: 'bad', redirectUri: 'resolutio
 assert.equal(redirectAllowed('resolutionleague://auth', 'https://api.example'), true);
 assert.equal(redirectAllowed('exp://192.168.1.2:8081', 'https://api.example'), false, 'dev redirects off in production');
 assert.equal(redirectAllowed('exp://192.168.1.2:8081', origin), true);
+
+// A deployed API permits exact configured Expo/web demo callbacks, never neighboring URLs.
+const deployedOrigin = 'https://api.resolutionleague.com';
+const demoCallbacks = authRedirectUris(' http://localhost:8081/auth, exp://192.168.1.2:8081/--/auth ,http://localhost:8081/auth');
+assert.deepEqual(demoCallbacks, ['http://localhost:8081/auth', 'exp://192.168.1.2:8081/--/auth']);
+assert.deepEqual(authRedirectUris(), []);
+for (const uri of demoCallbacks) {
+  assert.equal(redirectAllowed(uri, deployedOrigin), false);
+  assert.equal(redirectAllowed(uri, deployedOrigin, demoCallbacks), true);
+}
+for (const uri of [
+  'http://localhost:8081/auth/extra', 'http://localhost:8081/auth?next=https://evil.example',
+  'http://localhost:8081/auth#fragment', 'http://localhost:8081/auth#',
+  'http://localhost:8081/other', 'http://localhost:8082/auth', 'http://localhost.evil.example:8081/auth',
+  'http://localhost:8081@evil.example/auth', 'http://evil@localhost:8081/auth',
+  'http://localhost:8081/auth.evil', 'http://127.0.0.1:8081/auth',
+  'exp://192.168.1.2:8081/--/auth/extra', 'exp://192.168.1.3:8081/--/auth',
+  'exp://192.168.1.2:8081/--/auth?other=1', 'exp://evil@192.168.1.2:8081/--/auth',
+  'http://local\thost:8081/auth', ' http://localhost:8081/auth',
+]) assert.equal(redirectAllowed(uri, deployedOrigin, demoCallbacks), false, uri);
+for (const bad of ['javascript:alert(1)', 'data:text/html,x', 'https://user:pass@example.com/auth', 'https://example.com/auth#fragment', 'http://evil.example/auth']) {
+  assert.throws(() => authRedirectUris(bad), /AUTH_REDIRECT_URIS/);
+  assert.equal(redirectAllowed(bad, deployedOrigin, [bad]), false, 'unsafe extra schemes remain blocked even with injected dependency arrays');
+}
+const demoApp = new Hono();
+const demoDeps = { ...deps, origin: deployedOrigin, redirectUris: demoCallbacks };
+demoApp.route('/', authRoutes(demoDeps));
+const demoPost = (body: unknown) => demoApp.request('/auth/login', { method: 'POST', headers: json, body: JSON.stringify(body) });
+for (const uri of demoCallbacks) {
+  assert.equal((await demoPost({ handle: 'alice.test', redirectUri: uri })).status, 200);
+  const callback = await demoApp.request('/auth/callback?state=s1&code=good');
+  assert.equal(callback.status, 302);
+  const destination = new URL(callback.headers.get('location')!);
+  assert.ok(destination.searchParams.get('token'));
+  destination.search = '';
+  assert.equal(destination.href, new URL(uri).href);
+}
+for (const redirectUri of ['http://localhost:8081/auth/extra', 'http://localhost:8081/auth#', 'exp://192.168.1.3:8081/--/auth']) {
+  assert.equal((await demoPost({ handle: 'alice.test', redirectUri })).status, 400);
+}
+for (const body of [{ handle: 123, redirectUri: demoCallbacks[0] }, { handle: 'a.test', redirectUri: 123 }, { handle: '   ', redirectUri: demoCallbacks[0] }]) {
+  assert.equal((await demoPost(body)).status, 400, 'malformed inputs are validation errors');
+}
+await demoPost({ handle: 'alice.test', redirectUri: demoCallbacks[0] });
+demoDeps.redirectUris = [];
+assert.equal((await demoApp.request('/auth/callback?state=s1&code=good')).status, 400, 'callback removed from allowlist before completion is refused');
+ensured = []; // reset before the original native flow assertions
 
 // protected routes
 assert.equal((await app.request('/leagues')).status, 401, 'no token');

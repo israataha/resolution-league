@@ -1,0 +1,17 @@
+{
+  "lexicon": 1,
+  "id": "com.resolutionleague.personal",
+  "defs": {
+    "main": {
+      "type": "space",
+      "key": "literal:self",
+      "title": "Resolution League personal Space",
+      "description": "Private goals, check-ins and copies of awards.",
+      "collections": [
+        "com.resolutionleague.goal",
+        "com.resolutionleague.checkin",
+        "com.resolutionleague.award"
+      ]
+    }
+  }
+}

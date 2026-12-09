@@ -1,0 +1,189 @@
+import assert from 'node:assert/strict';
+import { Hono } from 'hono';
+import { requireSession } from '../src/auth/routes';
+import type { AppEnv } from '../src/app';
+import type * as C from '../src/contract';
+import * as D from '../src/db';
+import { leaguesRoutes } from '../src/routes/leagues';
+import { errorResponse } from '../src/routes/common';
+import { fakePds } from '../src/testing/pds';
+import { createTestApp } from '../src/testing/app';
+
+const pds = fakePds();
+const t = createTestApp({ atproto: { restore: pds.restore }, spaceReader: pds.spaceReader });
+const app = new Hono<AppEnv>();
+app.onError(errorResponse);
+app.use('*', requireSession(t.deps));
+app.route('/', leaguesRoutes(t.deps));
+const alice = await t.signIn('did:plc:alice');
+const bob = await t.signIn('did:plc:bob');
+const eve = await t.signIn('did:plc:eve');
+const call = (method: string, path: string, who = alice, body?: unknown) => app.request(path, { method, headers: who.headers, ...(body === undefined ? {} : { body: JSON.stringify(body) }) });
+const json = async <T>(response: Response): Promise<T> => await response.json() as T;
+const request = { name: 'Demo League', description: '', duration: 'month', startsAt: '2027-01-04T00:00:00.000Z', mode: 'ownGoals', visibility: 'open' };
+assert.equal((await app.request('/leagues')).status, 401);
+assert.equal((await call('POST', '/leagues', alice, { ...request, name: 23 })).status, 400);
+assert.equal(pds.calls.length, 0, 'invalid requests never reach PDS');
+assert.equal((await call('POST', '/leagues', alice, { ...request, startsAt: '2027-01-04' })).status, 400);
+assert.equal((await call('POST', '/leagues', alice, { ...request, mode: 'theme' })).status, 400);
+const made = await call('POST', '/leagues', alice, request);
+assert.equal(made.status, 201, await made.clone().text());
+const { id, inviteUrl } = await json<C.CreateLeagueResponse>(made);
+const code = inviteUrl.split('/').at(-1)!;
+assert.equal((await D.getLeague(t.deps.db, id))?.member_count, 1);
+assert.ok(pds.calls.some(c => c.method.endsWith('applyWrites') && c.did === 'did:plc:alice'));
+assert.equal((await json<C.ListMyLeaguesResponse>(await call('GET', '/leagues'))).length, 1);
+assert.equal((await json<C.ListOpenLeaguesResponse>(await call('GET', '/leagues/open', bob)))[0].id, id);
+assert.deepEqual(await (await call('GET', '/leagues/open')).json(), [], 'existing members excluded');
+assert.equal((await call('GET', '/leagues/open?duration=nope')).status, 400);
+assert.equal((await call('GET', `/leagues/${id}`, bob)).status, 403);
+assert.equal((await call('POST', `/leagues/${id}/invites`, bob)).status, 403);
+const preview = await app.request(`/invites/${code}`);
+assert.equal(preview.status, 200, 'invite preview works before sign-in');
+assert.equal((await json<C.InvitePreview>(preview)).league.memberCount, 1);
+assert.equal((await call('POST', `/leagues/${id}/join`, bob)).status, 200);
+assert.equal((await call('POST', `/leagues/${id}/join`, bob)).status, 409);
+assert.equal((await D.getLeague(t.deps.db, id))?.member_count, 2);
+assert.ok(pds.calls.some(c => c.method.endsWith('putMembers') && c.did === 'did:plc:alice' && c.body.members.some((m: { did: string }) => m.did === 'did:plc:bob')), 'join runs member policy update as authority');
+assert.ok(pds.calls.some(c => c.method.endsWith('putRecord') && c.did === 'did:plc:bob'), 'join writes membership in joining member repo');
+const detail = await json<C.LeagueDetail>(await call('GET', `/leagues/${id}`, bob));
+assert.equal(detail.isAdmin, false);
+assert.equal(detail.members.length, 2);
+assert.equal(detail.members.find((m: { actor: { did: string } }) => m.actor.did === 'did:plc:alice')!.role, 'admin');
+assert.equal(detail.round.status, 'checkin');
+assert.equal(detail.me.cta, 'checkin');
+const times = { checkinDueAt: '2027-01-08T12:00:00.000Z', votingClosesAt: '2027-01-10T12:00:00.000Z' };
+assert.equal((await call('PUT', `/leagues/${id}/rounds/1/schedule`, bob, times)).status, 403);
+assert.equal((await call('PUT', `/leagues/${id}/rounds/0/schedule`, alice, times)).status, 404);
+assert.equal((await call('PUT', `/leagues/${id}/rounds/1/schedule`, alice, { ...times, checkinDueAt: 'nonsense' })).status, 400);
+const scheduled = await call('PUT', `/leagues/${id}/rounds/1/schedule`, alice, times);
+assert.equal(scheduled.status, 200);
+assert.equal((await json<C.RoundInfo>(scheduled)).customSchedule, true);
+assert.equal((await call('POST', `/invites/${code}/join`, eve)).status, 200);
+assert.equal((await D.getInvite(t.deps.db, code))?.invite.use_count, 1);
+
+const privateMade = await json<C.CreateLeagueResponse>(await call('POST', '/leagues', alice, { ...request, visibility: 'inviteOnly' }));
+assert.equal((await call('POST', `/leagues/${privateMade.id}/join`, bob)).status, 403);
+assert.equal((await json<C.ListOpenLeaguesResponse>(await call('GET', '/leagues/open', bob))).length, 0, 'invite-only league absent from open discovery');
+const privateCode = privateMade.inviteUrl.split('/').at(-1);
+assert.equal((await call('POST', `/invites/${privateCode}/join`, bob)).status, 200);
+const expired = await D.createInvite(t.deps.db, { leagueId: privateMade.id, createdBy: 'did:plc:alice', expiresAt: '2027-01-01T00:00:00.000Z' });
+assert.equal((await app.request(`/invites/${expired.code}`)).status, 404);
+assert.equal((await call('POST', `/invites/${expired.code}/join`, eve)).status, 404);
+assert.equal((await call('POST', '/leagues', alice, { ...request, mode: 'theme', themeId: 'reading' })).status, 201);
+t.clock.now = Date.parse('2027-01-09T12:00:00.000Z');
+assert.equal((await call('PUT', `/leagues/${id}/rounds/1/schedule`, alice, { ...times, checkinDueAt: '2027-01-07T12:00:00.000Z' })).status, 409, 'cannot change closed check-in window');
+t.clock.now = Date.parse('2027-01-12T12:00:00.000Z');
+assert.equal((await call('PUT', `/leagues/${id}/rounds/1/schedule`, alice, times)).status, 409);
+t.clock.now = Date.parse('2027-03-01T00:00:00.000Z');
+assert.equal((await call('POST', `/leagues/${id}/join`, await t.signIn('did:plc:late'))).status, 409);
+assert.equal((await app.request(`/invites/${code}`)).status, 404);
+console.log('league routes OK: create, discovery, membership, invites, detail, and schedules');
+
+// Failure injection uses the same handlers and in-memory PDS; no live state.
+const recoveryPds = fakePds();
+let failure: 'none' | 'membership-record' | 'grant-response' | 'league-records' | 'db-batch' | 'db-committed' | 'invite' = 'none';
+const recovery = createTestApp({ atproto: { restore: async did => {
+  const session = await recoveryPds.restore(did);
+  return { fetch: async (path, init) => {
+    if (failure === 'membership-record' && path.endsWith('com.atproto.space.putRecord')) throw new Error('injected membership write failure');
+    const response = await session.fetch(path, init);
+    if (failure === 'grant-response' && path.endsWith('com.atproto.memberspace.putMembers')) throw new Error('injected lost grant response');
+    if (failure === 'league-records' && path.endsWith('com.atproto.space.applyWrites')) throw new Error('injected lost league write response');
+    return response;
+  } };
+} } });
+const originalDb = recovery.deps.db;
+recovery.deps.db = {
+  prepare: sql => {
+    if (failure === 'invite' && sql.startsWith('INSERT INTO invites')) throw new Error('injected invite failure');
+    return originalDb.prepare(sql);
+  },
+  batch: async statements => {
+    if (failure === 'db-batch') throw new Error('injected transaction failure');
+    const result = await originalDb.batch(statements);
+    if (failure === 'db-committed') throw new Error('injected lost transaction response');
+    return result;
+  },
+};
+const recoveryApp = new Hono<AppEnv>();
+recoveryApp.onError(errorResponse);
+recoveryApp.use('*', requireSession(recovery.deps));
+recoveryApp.route('/', leaguesRoutes(recovery.deps));
+const owner = await recovery.signIn('did:plc:owner'), newcomer = await recovery.signIn('did:plc:newcomer');
+const recoveryCall = (method: string, path: string, who = owner, body?: unknown) => recoveryApp.request(path, { method, headers: who.headers, ...(body === undefined ? {} : { body: JSON.stringify(body) }) });
+const recoveryCreated = await json<C.CreateLeagueResponse>(await recoveryCall('POST', '/leagues', owner, request));
+const recoveryLeague = (await D.getLeague(originalDb, recoveryCreated.id))!;
+const savedConsoleError = console.error;
+console.error = () => {}; // Expected injected errors are asserted below.
+try {
+  for (const mode of ['membership-record', 'grant-response', 'db-batch'] as const) {
+    failure = mode;
+    const before = recoveryPds.calls.length;
+    assert.equal((await recoveryCall('POST', `/leagues/${recoveryCreated.id}/join`, newcomer)).status, 500);
+    assert.equal(await D.getMember(originalDb, recoveryCreated.id, 'did:plc:newcomer'), null);
+    const operations = recoveryPds.calls.slice(before);
+    assert.ok(operations.some(c => c.method.endsWith('putMembers')), `${mode}: grant attempted`);
+    assert.ok(operations.some(c => c.method.endsWith('removeMembers') && c.body.dids.includes('did:plc:newcomer')), `${mode}: orphan grant revoked`);
+    assert.equal(recoveryPds.records.has(`${recoveryLeague.uri}/did:plc:newcomer/com.resolutionleague.membership/self`), false, `${mode}: no orphan membership record`);
+    assert.equal(await D.first(originalDb, 'SELECT key FROM mutation_locks WHERE key = ?', JSON.stringify(['join', recoveryCreated.id, 'did:plc:newcomer'])), null, `${mode}: mutation lease released`);
+  }
+  failure = 'db-committed';
+  const beforeCommitted = recoveryPds.calls.length;
+  assert.equal((await recoveryCall('POST', `/leagues/${recoveryCreated.id}/join`, newcomer)).status, 500);
+  assert.ok(await D.getMember(originalDb, recoveryCreated.id, 'did:plc:newcomer'), 'lost response retains committed authoritative member');
+  assert.equal(recoveryPds.calls.slice(beforeCommitted).some(c => c.method.endsWith('removeMembers')), false, 'never revoke an indexed member');
+  assert.equal(recoveryPds.records.has(`${recoveryLeague.uri}/did:plc:newcomer/com.resolutionleague.membership/self`), true);
+  failure = 'none';
+  const beforeDuplicate = recoveryPds.calls.length;
+  assert.equal((await recoveryCall('POST', `/leagues/${recoveryCreated.id}/join`, newcomer)).status, 409);
+  assert.equal(recoveryPds.calls.length, beforeDuplicate, 'duplicate join cannot affect existing PDS membership');
+
+  for (const mode of ['league-records', 'db-batch'] as const) {
+    failure = mode;
+    const before = recoveryPds.calls.length;
+    assert.equal((await recoveryCall('POST', '/leagues', owner, request)).status, 500);
+    const operations = recoveryPds.calls.slice(before);
+    const createdSpace = operations.find(c => c.method.endsWith('createSpace'));
+    const deletedSpace = operations.find(c => c.method.endsWith('deleteSpace'));
+    assert.ok(createdSpace && deletedSpace, `${mode}: orphan Space deleted`);
+    assert.equal(deletedSpace.body.space, `at:space/did:plc:owner/com.resolutionleague.league/${createdSpace.body.skey}`);
+  }
+  for (const mode of ['db-committed', 'invite'] as const) {
+    failure = mode;
+    const before = recoveryPds.calls.length;
+    const leagueCount = (await D.listLeaguesForMember(originalDb, 'did:plc:owner')).length;
+    assert.equal((await recoveryCall('POST', '/leagues', owner, request)).status, 500);
+    assert.equal((await D.listLeaguesForMember(originalDb, 'did:plc:owner')).length, leagueCount + 1, `${mode}: indexed league survives`);
+    assert.equal(recoveryPds.calls.slice(before).some(c => c.method.endsWith('deleteSpace')), false, `${mode}: committed league Space retained`);
+  }
+} finally { console.error = savedConsoleError; }
+console.log('league failure recovery OK: orphan grants/Spaces removed, committed memberships/leagues retained');
+
+// A second isolate/device cannot race compensation against an in-flight join.
+failure = 'none';
+const concurrent = await recovery.signIn('did:plc:concurrent');
+let releaseGrant!: () => void, signalGrant!: () => void;
+const grantHeld = new Promise<void>(resolve => { releaseGrant = resolve; });
+const grantStarted = new Promise<void>(resolve => { signalGrant = resolve; });
+const priorRestore = recovery.deps.atproto.restore;
+recovery.deps.atproto.restore = async did => {
+  const session = await priorRestore(did);
+  return { fetch: async (path, init) => {
+    const response = await session.fetch(path, init);
+    if (path.endsWith('com.atproto.memberspace.putMembers')) { signalGrant(); await grantHeld; }
+    return response;
+  } };
+};
+const beforeConcurrent = recoveryPds.calls.length;
+const firstJoin = recoveryCall('POST', `/leagues/${recoveryCreated.id}/join`, concurrent);
+await grantStarted;
+try {
+  assert.equal((await recoveryCall('POST', `/leagues/${recoveryCreated.id}/join`, concurrent)).status, 409, 'overlapping join fails before PDS mutation');
+} finally { releaseGrant(); }
+assert.equal((await firstJoin).status, 200);
+const concurrentOperations = recoveryPds.calls.slice(beforeConcurrent);
+assert.equal(concurrentOperations.filter(c => c.method.endsWith('putMembers')).length, 1);
+assert.equal(concurrentOperations.filter(c => c.method.endsWith('removeMembers')).length, 0);
+assert.ok(await D.getMember(originalDb, recoveryCreated.id, 'did:plc:concurrent'));
+console.log('concurrent joins OK: one grant and one authoritative member');
