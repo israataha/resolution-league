@@ -26,6 +26,7 @@
 //
 // Exit code is 0 only if every step passed. Passwords and tokens are never printed.
 
+import { Buffer } from 'node:buffer';
 import {
   addMember, COLLECTIONS, checkinFromRecord, checkinToRecord, createHostResolver, createLeagueSpace, createRecord, createSpaceReader, deleteRecord, deleteSpace, getRecord, goalToRecord,
   LEAGUE_SCOPE, leagueToRecord, listAllRecords, listRecords, membershipToRecord, NotAuthorizedError, parseCheckin, parseGoal, parseLeague, putRecord, RepoNotFoundError, removeMember,
@@ -34,6 +35,8 @@ import {
 import { createHash, generateKeyPairSync, randomBytes, sign } from 'node:crypto';
 
 const need = (k) => {
+  // Node test harness; Expo static environment substitution does not apply.
+  // eslint-disable-next-line expo/no-dynamic-env-var
   const v = process.env[k];
   if (!v) {
     console.error(`Missing environment variable ${k}. See the header of scripts/live-spaces-check.mjs.`);

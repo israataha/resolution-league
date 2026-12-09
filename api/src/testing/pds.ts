@@ -1,7 +1,6 @@
 // In-memory PDS transport for handler tests. Never contacts a real account.
 import type { PdsSession } from '../auth/spaces';
-import type { SpaceReader } from '../records';
-import { BlobNotFoundError, RecordNotFoundError, recordUri, spaceRef, type StoredRecord } from '../records';
+import { type SpaceReader, BlobNotFoundError, RecordNotFoundError, recordUri, spaceRef, type StoredRecord } from '../records';
 
 export function fakePds() {
   const records = new Map<string, StoredRecord<any>>();

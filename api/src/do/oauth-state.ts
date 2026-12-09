@@ -1,3 +1,5 @@
+// Cloudflare provides this built-in module in the Worker runtime.
+// eslint-disable-next-line import/no-unresolved
 import { DurableObject } from 'cloudflare:workers';
 
 const DAY = 86400_000;

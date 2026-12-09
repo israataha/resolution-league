@@ -3,6 +3,7 @@
 // Uses only the public throwaway fixtures from src/constants/demoAccounts.ts. Tokens/passwords stay in memory.
 // Creates a league, goals, photo check-ins, ballots and an award; intentionally leaves them for the demo.
 // Does not delete anything. Every failure is reported as a fixed stage/status, never response HTML or redirects.
+import { Buffer } from 'node:buffer';
 import { readFileSync } from 'node:fs';
 import { setTimeout as sleep } from 'node:timers/promises';
 
