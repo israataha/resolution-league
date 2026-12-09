@@ -2,6 +2,12 @@
 
 `wrangler.jsonc` defines staging (`resolution-league-api-staging`, `https://api-staging.resolutionleague.com`) and production (`resolution-league-api-production`, `https://api.resolutionleague.com`). Both use `AUTH_MODE=atproto`, a custom domain, a separate D1 database, separate Durable Object state and separate signing secrets. The top level remains local mock development only. Always pass `--env`; bare `npm run deploy` is disabled.
 
+## Current deployment status
+
+As of December 9, 2026, production is live at `https://api.resolutionleague.com`. Its deployment verifier passed all checks, and a five-account production rehearsal completed real OAuth, league creation/joining, goals, photo privacy, votes, tied winners, standings and an award with a private copy. The retained production demo league is `4zxg5lao6446`, using Brittany, Israa, Carter and Joshua as members and Devyn for outsider privacy checks. The same rehearsal also passed on staging; its retained demo league is `cp3yafmiciyj`.
+
+Production is the sole target for subsequent releases. Existing staging resources and the verified demo data stay idle; no teardown or billing changes are needed. CI tests pull requests and deploys production only on explicit workflow dispatch.
+
 ## Provisioned prerequisites
 
 On December 9, 2026, the authenticated Cloudflare account was verified as `adf874842159d9b3330e115c709d28fd`, and `resolutionleague.com` was confirmed as an active zone in that account. The configuration now enables both API custom domains. This does not by itself establish that the application code is deployed or that DNS/certificates are ready: run the verification below after deployment.
@@ -11,7 +17,7 @@ On December 9, 2026, the authenticated Cloudflare account was verified as `adf87
 | staging | resolution-league-staging | 697ca0db-2aa9-4305-b786-a3cce276b3d2 |
 | production | resolution-league-production | 94f0855c-c42d-414b-baed-d29cb930c4c1 |
 
-The initial `0001_init.sql` migration was applied to both databases. Later migrations, including mutation leases, must be applied before deploying code that uses them. Distinct `ATPROTO_SIGNING_JWK` secrets were generated and uploaded to each Worker, then their names were verified using `wrangler secret list`; no private keys belong in Git, logs or chat. Secret provisioning can create an empty draft Worker, which is not a deployment of the application.
+Migrations `0001_init.sql` and `0002_mutation_locks.sql` were applied to both databases. Later migrations, including mutation leases, must be applied before deploying code that uses them. Distinct `ATPROTO_SIGNING_JWK` secrets were generated and uploaded to each Worker, then their names were verified using `wrangler secret list`; no private keys belong in Git, logs or chat. Secret provisioning can create an empty draft Worker, which is not a deployment of the application.
 
 No billing plan was changed. Keep the existing account plan; deployment is not authorization to upgrade it.
 

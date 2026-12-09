@@ -1,3 +1,4 @@
+import { isValidTid } from '@atproto/syntax';
 import assert from 'node:assert/strict';
 import { createTestApp } from '../src/testing/app';
 import { fakePds } from '../src/testing/pds';
@@ -35,6 +36,33 @@ assert.equal((await json(`/goals/${privateGoal.body.id}`, bob.headers)).status, 
 assert.equal((await json('/me/goals', alice.headers, { period: 'weekly', text: 'Leaky parent', private: false, leagueId, parentId: privateGoal.body.id })).status, 400);
 assert.equal((await json('/me/checkins', alice.headers, { period: 'monthly', goalId: privateGoal.body.id, text: 'Good month' })).status, 201);
 assert.equal((await json('/me/checkins', bob.headers, { period: 'monthly', goalId: privateGoal.body.id, text: 'Steal' })).status, 404);
+// Exercise both byte and grapheme limits, including edits that replace a current goal.
+const cluster = 'a' + '\u0301'.repeat(5); // One grapheme, eleven UTF-8 bytes.
+const goalInput = { period: 'annual', private: true };
+const boundaryGoal = await json('/me/goals', alice.headers, { ...goalInput, text: '😀'.repeat(300), category: 'é'.repeat(32) });
+assert.equal(boundaryGoal.status, 201);
+for (const fields of [{ text: 'a'.repeat(301) }, { text: cluster.repeat(273) }, { text: 'Valid', category: 'é'.repeat(33) }]) {
+  assert.equal((await json('/me/goals', alice.headers, { ...goalInput, ...fields })).status, 400);
+}
+assert.equal((await D.getGoal(t.deps.db, boundaryGoal.body.id))?.isCurrent, true);
+const privateInput = { period: 'monthly', goalId: privateGoal.body.id };
+assert.equal((await json('/me/checkins', alice.headers, { ...privateInput, text: '😀'.repeat(1000) })).status, 201);
+for (const fields of [{ text: 'a'.repeat(1001) }, { text: cluster.repeat(910) }, { text: '', links: ['https://example.com/a b'] }]) {
+  assert.equal((await json('/me/checkins', alice.headers, { ...privateInput, ...fields })).status, 400);
+}
+// Existing goals may predate validation. Their text is embedded in each new check-in.
+await t.deps.db.prepare('UPDATE goals_index SET text = ? WHERE id = ?').bind('a'.repeat(301), privateGoal.body.id).run();
+assert.equal((await json('/me/checkins', alice.headers, { ...privateInput, text: 'Review' })).status, 409);
+await t.deps.db.prepare('UPDATE goals_index SET text = ? WHERE id = ?').bind(privateGoal.body.text, privateGoal.body.id).run();
+for (const size of [5_000_001, 5_000_000]) {
+  const upload = new FormData();
+  upload.set('goalId', privateGoal.body.id);
+  upload.set('period', 'monthly');
+  upload.set('text', '');
+  upload.set('images', new File([new Uint8Array(size)], 'proof.png', { type: 'image/png' }));
+  const result = await t.app.request('/me/checkins', { method: 'POST', headers: { authorization: alice.headers.authorization }, body: upload });
+  assert.equal(result.status, size === 5_000_000 ? 201 : 400);
+}
 const form = new FormData();
 form.set('goalId', goal.body.id); form.set('mood', 'onTrack'); form.set('text', 'Done!'); form.append('links', 'https://example.com/proof');
 form.append('images', new File([new Uint8Array([137,80,78,71])], 'proof.png', { type: 'image/png' }));
@@ -134,4 +162,7 @@ t.deps.atproto.restore = originalRestore;
 assert.deepEqual((await json('/leagues', outsider.headers)).body, []);
 assert.equal((await json('/mock-images/anything', outsider.headers)).status, 404);
 assert.equal((await t.app.request('/me/checkins', { method: 'POST', headers: { ...alice.headers, 'content-length': String(23 * 1024 * 1024) }, body: '{}' })).status, 413, 'oversized upload refused before parsing');
+for (const record of pds.records.values()) {
+  if ([S.COLLECTIONS.goal, S.COLLECTIONS.checkin].includes(record.value.$type)) assert.ok(isValidTid(S.rkeyOf(record.uri)), 'PDS keys match the declared TID schema while API IDs remain opaque');
+}
 console.log('goals, check-ins, and authenticated photos OK');

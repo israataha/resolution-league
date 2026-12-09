@@ -1,9 +1,12 @@
+import { TID } from '@atproto/common-web';
+import { isValidDid } from '@atproto/syntax';
+import awardSchema from '../../lexicons/com/resolutionleague/award.json';
 import type { AppDeps } from '../app';
 import type * as C from '../contract';
 import * as D from '../db';
 import * as R from '../rounds';
 import * as S from '../records';
-import { actor, admin, fail, iso, memberLeague, object, optionalText, personalSpace, routeApp, standings, text } from './common';
+import { actor, admin, fail, iso, memberLeague, object, fitsRecordText, recordText, personalSpace, routeApp, standings, text } from './common';
 
 export function awardsRoutes(deps: AppDeps) {
   const app = routeApp();
@@ -12,20 +15,25 @@ export function awardsRoutes(deps: AppDeps) {
     const l = await memberLeague(deps, c.req.param('id'), did);
     admin(l, did);
     const body = object(await c.req.json().catch(() => null));
+    const fields = awardSchema.defs.main.record.properties;
     const req: C.CreateAwardRequest = {
-      subjectDid: text(body.subjectDid, 'subjectDid', 2048), title: text(body.title, 'title', 200),
-      description: optionalText(body.description, 'description', 2000),
+      subjectDid: text(body.subjectDid, 'subjectDid', 2048), title: recordText(body.title, 'title', fields.title),
+      description: body.description === undefined ? undefined : recordText(body.description, 'description', fields.description),
     };
+    if (!isValidDid(req.subjectDid)) fail(400, 'invalid_request', 'subjectDid must be a DID.');
+    if (!fitsRecordText(l.name, fields.leagueName) || !fitsRecordText(l.uri, fields.league)) {
+      fail(409, 'conflict', 'The stored league name or Space reference exceeds the award record limit.');
+    }
     if (!await D.getMember(deps.db, l.id, req.subjectDid)) fail(400, 'invalid_request', 'The award recipient must be a league member.');
     const [pds, recipient, subject] = await Promise.all([
       deps.atproto.restore(did), deps.atproto.restore(req.subjectDid), actor(deps, req.subjectDid),
     ]);
     await deps.spaces.ensure(req.subjectDid);
-    const id = D.randomCode(20);
+    const id = D.randomCode(20), rkey = TID.nextStr();
     const record = S.awardToRecord(req, { space: l.uri, leagueName: l.name }, new Date(deps.now()));
-    const primary = { space: l.uri, repo: did, collection: S.COLLECTIONS.award, rkey: id };
-    const copy = { space: personalSpace(req.subjectDid), repo: req.subjectDid, collection: S.COLLECTIONS.award, rkey: id };
-    let uri = S.recordUri(primary.space, primary.repo, primary.collection, id);
+    const primary = { space: l.uri, repo: did, collection: S.COLLECTIONS.award, rkey };
+    const copy = { space: personalSpace(req.subjectDid), repo: req.subjectDid, collection: S.COLLECTIONS.award, rkey };
+    let uri = S.recordUri(primary.space, primary.repo, primary.collection, rkey);
     let primaryAttempted = false;
     let copyAttempted = false;
     try {

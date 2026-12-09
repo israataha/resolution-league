@@ -23,10 +23,18 @@ const json = async <T>(response: Response): Promise<T> => await response.json() 
 const request = { name: 'Demo League', description: '', duration: 'month', startsAt: '2027-01-04T00:00:00.000Z', mode: 'ownGoals', visibility: 'open' };
 assert.equal((await app.request('/leagues')).status, 401);
 assert.equal((await call('POST', '/leagues', alice, { ...request, name: 23 })).status, 400);
+const cluster = 'a' + '\u0301'.repeat(5);
+for (const fields of [
+  { name: 'a'.repeat(81) }, { name: cluster.repeat(73) },
+  { description: 'a'.repeat(601) }, { description: cluster.repeat(546) },
+  { icon: 'é'.repeat(33) }, { themeId: 'é'.repeat(33), mode: 'theme' },
+]) {
+  assert.equal((await call('POST', '/leagues', alice, { ...request, ...fields })).status, 400);
+}
 assert.equal(pds.calls.length, 0, 'invalid requests never reach PDS');
 assert.equal((await call('POST', '/leagues', alice, { ...request, startsAt: '2027-01-04' })).status, 400);
 assert.equal((await call('POST', '/leagues', alice, { ...request, mode: 'theme' })).status, 400);
-const made = await call('POST', '/leagues', alice, request);
+const made = await call('POST', '/leagues', alice, { ...request, name: '😀'.repeat(80), description: '😀'.repeat(600), icon: 'é'.repeat(32) });
 assert.equal(made.status, 201, await made.clone().text());
 const { id, inviteUrl } = await json<C.CreateLeagueResponse>(made);
 const code = inviteUrl.split('/').at(-1)!;

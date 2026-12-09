@@ -1,13 +1,19 @@
+import { TID } from '@atproto/common-web';
+import { isValidUri } from '@atproto/syntax';
+import goalSchema from '../../lexicons/com/resolutionleague/goal.json';
+import checkinSchema from '../../lexicons/com/resolutionleague/checkin.json';
 import type { Context } from 'hono';
 import type { AppDeps, AppEnv } from '../app';
 import type * as C from '../contract';
 import * as D from '../db';
 import * as S from '../records';
 import { withMutationLock } from '../db/mutations';
-import { actor, choice, fail, iso, memberLeague, object, optionalText, personalSpace, reader, recordTarget, roundNumber, routeApp, text, visibleGoal } from './common';
+import { actor, choice, fail, fitsRecordText, recordText, iso, memberLeague, object, optionalText, personalSpace, reader, recordTarget, roundNumber, routeApp, text, visibleGoal } from './common';
 
 const periods = ['weekly', 'monthly', 'quarterly', 'annual'] as const;
 const moods = ['onTrack', 'mixed', 'offTrack'] as const;
+const goalFields = goalSchema.defs.main.record.properties;
+const checkinFields = checkinSchema.defs.main.record.properties;
 const cleanGoal = ({ ownerDid: _owner, ...g }: C.Goal & { ownerDid?: string }): C.Goal => g;
 function range(period: C.Period, now: number) {
   const d = new Date(now), year = d.getUTCFullYear(), month = d.getUTCMonth();
@@ -39,8 +45,8 @@ export function goalsRoutes(deps: AppDeps) {
   });
   app.post('/me/goals', async c => {
     const b = object(await c.req.json().catch(() => null)), did = c.get('did');
-    const period = choice(b.period, periods, 'period'), goalText = text(b.text, 'text', 2000);
-    const category = optionalText(b.category, 'category', 100);
+    const period = choice(b.period, periods, 'period'), goalText = recordText(b.text, 'text', goalFields.text);
+    const category = b.category === undefined ? undefined : recordText(b.category, 'category', goalFields.category);
     if (typeof b.private !== 'boolean') fail(400, 'invalid_request', 'private must be a boolean.');
     const isPrivate = b.private;
     const leagueId = optionalText(b.leagueId, 'leagueId', 100);
@@ -49,10 +55,11 @@ export function goalsRoutes(deps: AppDeps) {
     const parentId = optionalText(b.parentId, 'parentId', 100), parent = parentId ? await visibleGoal(deps, parentId, did) : undefined;
     if (parent && (parent.ownerDid !== did || parent.league?.id !== leagueId || periods.indexOf(parent.period) !== periods.indexOf(period) + 1)) fail(400, 'invalid_request', 'Parent must be your goal in the same context, one period above this goal.');
     const space = l?.uri ?? personalSpace(did);
+    if (l && !fitsRecordText(space, goalFields.league)) fail(409, 'conflict', 'The league Space reference exceeds the goal record limit.');
     if (!l) await deps.spaces.ensure(did);
     return withMutationLock(deps.db, JSON.stringify(['goal', did, leagueId ?? null, period]), deps.now(), async () => {
       const pds = await deps.atproto.restore(did), previous = await D.getCurrentGoal(deps.db, did, leagueId, period);
-      const id = D.randomCode(20), at = iso(deps);
+      const id = D.randomCode(20), rkey = TID.nextStr(), at = iso(deps);
       const record = S.goalToRecord({ period, text: goalText, category, leagueId, parentId, private: isPrivate }, { space, supersedes: previous?.uri, parent: parent?.uri, startsAt: at }, new Date(at));
       const writes: S.Write[] = [];
       let old: S.GoalRecord | undefined;
@@ -62,10 +69,10 @@ export function goalsRoutes(deps: AppDeps) {
         if (!old) throw new Error('Invalid current goal record');
         writes.push({ op: 'update', collection: S.COLLECTIONS.goal, rkey: t.rkey, value: S.endGoal(old, new Date(at)) });
       }
-      writes.push({ op: 'create', collection: S.COLLECTIONS.goal, rkey: id, value: record });
+      writes.push({ op: 'create', collection: S.COLLECTIONS.goal, rkey, value: record });
       try {
         await S.applyWrites(pds, { space, repo: did, writes });
-        return c.json<C.CreateGoalResponse>(cleanGoal(await D.setGoal(deps.db, { id, uri: S.recordUri(space, did, S.COLLECTIONS.goal, id), ownerDid: did, leagueId, period, text: goalText, category, parentId, startsAt: at })), 201);
+        return c.json<C.CreateGoalResponse>(cleanGoal(await D.setGoal(deps.db, { id, uri: S.recordUri(space, did, S.COLLECTIONS.goal, rkey), ownerDid: did, leagueId, period, text: goalText, category, parentId, startsAt: at })), 201);
       } catch (e) {
         if (e instanceof S.RecordAlreadyExistsError) throw e;
         // A committed batch may lose its response. Do not undo a record that D1 references.
@@ -73,7 +80,7 @@ export function goalsRoutes(deps: AppDeps) {
         try { indexed = await D.getGoal(deps.db, id); } catch (err) { console.error('goal compensation could not verify index', err); }
         if (indexed) return c.json<C.CreateGoalResponse>(cleanGoal(indexed), 201);
         if (indexed === undefined) throw e;
-        await S.applyWrites(pds, { space, repo: did, writes: [{ op: 'delete', collection: S.COLLECTIONS.goal, rkey: id }, ...(old && previous?.uri ? [{ op: 'update' as const, collection: S.COLLECTIONS.goal, rkey: S.rkeyOf(previous.uri), value: old }] : [])] }).catch(err => console.error('goal compensation failed', err));
+        await S.applyWrites(pds, { space, repo: did, writes: [{ op: 'delete', collection: S.COLLECTIONS.goal, rkey }, ...(old && previous?.uri ? [{ op: 'update' as const, collection: S.COLLECTIONS.goal, rkey: S.rkeyOf(previous.uri), value: old }] : [])] }).catch(err => console.error('goal compensation failed', err));
         throw e;
       }
     });
@@ -96,38 +103,41 @@ export function goalsRoutes(deps: AppDeps) {
       if (b.images !== undefined && (!Array.isArray(b.images) || b.images.length)) fail(400, 'invalid_request', 'Upload images as multipart files.');
     } else fail(400, 'invalid_request', 'Use JSON or multipart/form-data.');
     const goalId = text(b.goalId, 'goalId', 100);
-    const content = typeof b.text === 'string' && b.text.length <= 10000 ? b.text.trim() : fail(400, 'invalid_request', 'Invalid text.');
+    const content = typeof b.text === 'string' ? b.text.trim() : fail(400, 'invalid_request', 'Invalid text.');
+    if (!fitsRecordText(content, checkinFields.text)) fail(400, 'invalid_request', 'Check-in text exceeds the length limit.');
     const mood = b.mood === undefined ? undefined : choice(b.mood, moods, 'mood');
     const period = leagueId ? 'weekly' : choice(b.period, ['monthly', 'quarterly'] as const, 'period');
     if (leagueId && !mood) fail(400, 'invalid_request', 'mood is required.');
     const links = b.links ?? [];
-    if (!Array.isArray(links) || links.length > 10 || links.some(link => { if (typeof link !== 'string' || link.length > 2048) return true; try { return !['http:', 'https:'].includes(new URL(link).protocol); } catch { return true; } })) fail(400, 'invalid_request', 'links must be up to ten http or https URLs.');
-    if (images.length > 4 || images.some(file => !['image/jpeg', 'image/png', 'image/webp', 'image/heic', 'image/heif'].includes(file.type) || file.size <= 0 || file.size > 5 * 1024 * 1024)) fail(400, 'invalid_request', 'Upload up to four images of at most 5 MB each (JPEG, PNG, WebP or HEIC).');
+    if (!Array.isArray(links) || links.length > checkinFields.links.maxLength || links.some(link => { if (typeof link !== 'string' || link.length > 2048 || !isValidUri(link)) return true; try { return !['http:', 'https:'].includes(new URL(link).protocol); } catch { return true; } })) fail(400, 'invalid_request', 'links must be up to ten http or https URLs.');
+    if (images.length > checkinFields.images.maxLength || images.some(file => !['image/jpeg', 'image/png', 'image/webp', 'image/heic', 'image/heif'].includes(file.type) || file.size <= 0 || file.size > checkinFields.images.items.maxSize)) fail(400, 'invalid_request', 'Upload up to four images of at most 5 MB each (JPEG, PNG, WebP or HEIC).');
     if (!content && !images.length && !links.length) fail(400, 'invalid_request', 'Add text, a link, or a photo.');
     const goal = await visibleGoal(deps, goalId, did);
     if (goal.ownerDid !== did || goal.period !== period || !goal.isCurrent || goal.league?.id !== leagueId) fail(400, 'invalid_request', 'Choose your current goal for this check-in.');
+    if (!fitsRecordText(goal.text, checkinSchema.defs.goalRef.properties.text)) fail(409, 'conflict', 'Shorten your current goal before checking in.');
     let space = personalSpace(did);
     if (leagueId && n) {
       const l = await memberLeague(deps, leagueId, did), round = D.roundInfo(l, n, await D.getSchedule(deps.db, l.id, n), deps.now());
       if (round.status !== 'checkin') fail(409, 'round_closed', 'This round is not accepting check-ins.');
       if ((await D.checkedInRounds(deps.db, leagueId, did)).includes(n)) fail(409, 'conflict', 'Already checked in for this round.');
+      if (!fitsRecordText(l.uri, checkinFields.league)) fail(409, 'conflict', 'The league Space reference exceeds the check-in record limit.');
       space = l.uri;
     } else await deps.spaces.ensure(did);
     await actor(deps, did);
     const pds = await deps.atproto.restore(did), uploaded: S.BlobRef[] = [];
     for (const image of images) uploaded.push(await S.uploadBlob(pds, await image.arrayBuffer(), image.type));
-    const id = D.randomCode(20), at = iso(deps);
+    const id = D.randomCode(20), rkey = TID.nextStr(), at = iso(deps);
     const record = S.checkinToRecord({ period, goalId, mood, text: content, links } as C.WeeklyCheckinFields | C.PrivateCheckinFields, { goal: { uri: goal.uri!, text: goal.text }, space, round: n, images: uploaded }, new Date(at));
-    let uri = S.recordUri(space, did, S.COLLECTIONS.checkin, id);
+    let uri = S.recordUri(space, did, S.COLLECTIONS.checkin, rkey);
     try {
-      uri = (await S.createRecord(pds, { space, repo: did, collection: S.COLLECTIONS.checkin, rkey: id, record })).uri;
+      uri = (await S.createRecord(pds, { space, repo: did, collection: S.COLLECTIONS.checkin, rkey, record })).uri;
       await D.putCheckin(deps.db, { id, uri, authorDid: did, period, leagueId, round: n, goalId, mood, text: content, links, images: uploaded.map((_, i) => `${deps.origin}/blobs/${id}/${i}`), createdAt: at }); }
     catch (e) {
       if (e instanceof S.RecordAlreadyExistsError) throw e;
       let indexed: C.Checkin | null | undefined;
       try { indexed = await D.getCheckin(deps.db, id, did); } catch (err) { console.error('checkin compensation could not verify index', err); }
       if (indexed) return c.json<C.Checkin>(indexed, 201);
-      if (indexed === null) await S.deleteRecord(pds, { space, repo: did, collection: S.COLLECTIONS.checkin, rkey: id }).catch(err => console.error('checkin compensation failed', err));
+      if (indexed === null) await S.deleteRecord(pds, { space, repo: did, collection: S.COLLECTIONS.checkin, rkey }).catch(err => console.error('checkin compensation failed', err));
       throw e;
     }
     return c.json<C.Checkin>((await D.getCheckin(deps.db, id, did))!, 201);
