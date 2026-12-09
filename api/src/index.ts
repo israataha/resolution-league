@@ -19,6 +19,20 @@ export interface Env {
   /** Private ES256 JWK (secret). Optional locally: without it the client is a public loopback client. */
   ATPROTO_SIGNING_JWK?: string;
   OAUTH_STATE: DurableObjectNamespace;
+  /** Worker version metadata binding (wrangler `version_metadata`); reported by /health?detail=1. */
+  CF_VERSION?: { id: string; tag?: string };
+}
+
+/** True for origins that are obviously not real: the CHANGE-ME placeholders in wrangler.jsonc and reserved TLDs. */
+export function isPlaceholderOrigin(value: string): boolean {
+  try {
+    const url = new URL(value);
+    if (url.protocol !== 'https:') return false;
+    const host = url.hostname.toLowerCase();
+    return host.includes('change-me') || /\.(example|invalid|test|localhost)$/.test(host) || host === 'example.com';
+  } catch {
+    return false;
+  }
 }
 
 let real: Promise<Hono> | undefined;
@@ -45,6 +59,17 @@ async function build(env: Env): Promise<Hono> {
 
 export default {
   async fetch(request: Request, env: Env, ctx: ExecutionContext) {
+    const mode = env.AUTH_MODE === 'atproto' ? 'atproto' : 'mock';
+    // Fail loudly rather than publish OAuth metadata for a placeholder origin. Applies to every route, /health included.
+    if (mode === 'atproto' && isPlaceholderOrigin(env.APP_ORIGIN)) {
+      return Response.json({ error: 'misconfigured', message: 'APP_ORIGIN is still a placeholder. Set the real https origin in wrangler.jsonc.' }, { status: 503 });
+    }
+    // /health stays 204 for plain probes. ?detail=1 reports mode and version (never secrets).
+    const url = new URL(request.url);
+    if (request.method === 'GET' && url.pathname === '/health') {
+      if (url.searchParams.get('detail') === '1') return Response.json({ status: 'ok', mode, version: env.CF_VERSION?.id ?? 'dev' });
+      return new Response(null, { status: 204 });
+    }
     if (env.AUTH_MODE !== 'atproto') return mock.fetch(request, env, ctx);
     real ??= build(env).catch((e) => {
       real = undefined; // retry on the next request instead of caching a failure
