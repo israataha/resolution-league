@@ -5,6 +5,9 @@ import assert from 'node:assert/strict';
 import * as db from '../src/db';
 import { freshDb } from '../src/testing/db';
 
+import { readFileSync } from 'node:fs';
+import { nodeDb } from '../src/db/node-sqlite';
+
 const ALICE = 'did:plc:alice';
 const BOB = 'did:plc:bob';
 const CARA = 'did:plc:cara';
@@ -27,6 +30,22 @@ test('migrations apply in order and create the tables', async () => {
   const d = freshDb();
   const names = (await db.all<{ name: string }>(d, `SELECT name FROM sqlite_master WHERE type = 'table' ORDER BY name`)).map((r) => r.name);
   for (const t of ['actors', 'awards_index', 'ballots', 'checkins_index', 'goals_index', 'invites', 'league_members', 'leagues', 'round_schedules']) assert.ok(names.includes(t), t);
+});
+
+test('legacy reading targets migrate once, and index rebuild preserves edited league targets', async () => {
+  const d = nodeDb();
+  const migration = (file: string) => readFileSync(import.meta.dirname + '/../migrations/' + file, 'utf8');
+  for (const file of ['0001_init.sql','0002_mutation_locks.sql','0003_league_deletions.sql']) d.raw.exec(migration(file));
+  for (const [id, sharedGoal] of [['legacy','Read 4 books this quarter'],['custom','Read five biographies']]) {
+    await seedLeague(d, id, { duration: 'annual', mode: 'theme', theme: { id: 'reading', name: 'Reading', category: 'reading', sharedGoal } });
+  }
+  d.raw.exec(migration('0004_theme_reading_defaults.sql'));
+  assert.equal(db.toLeagueBase((await db.getLeague(d,'legacy'))!).sharedGoal, 'Read 12 books this year');
+  assert.equal(db.toOpenLeague((await db.getLeague(d,'custom'))!).theme?.sharedGoal, 'Read five biographies');
+  await db.run(d, 'UPDATE leagues SET shared_goal = ? WHERE id = ?', 'Read 4 books this quarter', 'custom');
+  await db.resetIndex(d);
+  assert.equal(db.toLeagueBase((await db.getLeague(d,'custom'))!).sharedGoal, 'Read 4 books this quarter');
+  assert.equal(db.toLeagueBase((await db.getLeague(d,'legacy'))!).sharedGoal, 'Read 12 books this year');
 });
 
 test('insertLeague makes the admin the first member; duplicate id conflicts', async () => {

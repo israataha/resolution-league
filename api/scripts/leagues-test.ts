@@ -304,3 +304,28 @@ assert.deepEqual(pds.records.get(leagueRecord.uri)?.value, { ...original, name: 
 assert.equal((await json<C.LeagueDetail>(await call('GET', renamePath, bob))).name, 'Updated League');
 assert.equal((await json<C.InvitePreview>(await app.request('/invites/' + renamed.inviteUrl.split('/').at(-1)))).league.name, 'Updated League');
 console.log('admin rename OK: validated name, same record and invite, concurrent deletion blocked, lost response recovered');
+
+const themed = await json<C.CreateLeagueResponse>(await call('POST', '/leagues', alice, {
+  ...request, mode: 'theme', themeId: 'reading', duration: 'annual', sharedGoal: '  Read six biographies  ',
+}));
+const themedPath = '/leagues/' + themed.id;
+const themedInvite = '/invites/' + themed.inviteUrl.split('/').at(-1);
+assert.equal((await call('POST', themedPath + '/join', bob)).status, 200);
+const readMember = async () => json<C.LeagueDetail>(await call('GET', themedPath, bob));
+assert.equal((await readMember()).sharedGoal, 'Read six biographies');
+assert.equal((await call('PATCH', themedPath, bob, { sharedGoal: 'No' })).status, 403);
+for (const body of [{}, { sharedGoal: '   ' }, { sharedGoal: 'X'.repeat(301) }]) {
+  assert.equal((await call('PATCH', themedPath, alice, body)).status, 400);
+}
+const independentGoal = (await readMember()).me;
+assert.equal((await call('PATCH', themedPath, alice, { name: 'New name', sharedGoal: 'Read three mysteries' })).status, 204);
+assert.equal((await readMember()).theme?.sharedGoal, 'Read three mysteries');
+assert.deepEqual((await readMember()).me, independentGoal);
+assert.equal((await json<C.InvitePreview>(await app.request(themedInvite))).league.sharedGoal, 'Read three mysteries');
+const authority = [...pds.records.values()].find(r => r.uri.includes('/' + themed.id + '/') && r.value.$type === 'com.resolutionleague.leagueInfo');
+assert.equal(authority?.value.sharedGoal, 'Read three mysteries');
+assert.equal(authority?.value.name, 'New name');
+const readingDefault = await json<C.CreateLeagueResponse>(await call('POST','/leagues',alice,{ ...request, mode: 'theme', themeId: 'reading', duration:'annual' }));
+assert.equal((await json<C.LeagueDetail>(await call('GET','/leagues/'+readingDefault.id))).sharedGoal,'Read 12 books this year');
+assert.equal((await call('PATCH', renamePath, alice, { sharedGoal: 'Unexpected' })).status, 400);
+console.log('themed shared targets: creation, admin edits, member and invite readback, canonical record, annual default OK');

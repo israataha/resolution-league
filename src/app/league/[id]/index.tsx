@@ -78,15 +78,16 @@ export default function LeagueScreen() {
 }
 
 function MyWeekCard({ league: l }: { league: LeagueDetail }) {
-  const goal = l.me.leagueGoal?.text ?? l.sharedGoal;
+  const goal = l.me.leagueGoal?.text;
   const week = l.me.weeklyGoal?.text;
   return (
     <Card style={styles.card}>
+      {l.mode === 'theme' && l.sharedGoal && <View style={styles.goalRow}><Icon name="mountain-flag" size={36} /><View style={{ flex: 1, gap: 2 }}><Label>League target</Label><Body weight="bold">{l.sharedGoal}</Body></View></View>}
       {goal ? (
         <View style={styles.goalRow}>
           <Icon name="mountain-flag" size={36} />
           <View style={{ flex: 1, gap: 2 }}>
-            <Label>League goal</Label>
+            <Label>Your {l.duration === 'annual' ? 'annual' : l.duration === 'quarter' ? 'quarterly' : 'monthly'} goal</Label>
             <Body weight="bold">{goal}</Body>
           </View>
         </View>

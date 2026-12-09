@@ -72,7 +72,7 @@ export default function InviteScreen() {
         </View>
       </Card>
       {alreadyMember ? <Body weight="bold">You’re already a member.</Body> :
-        <Body muted>{league.mode === 'theme' && league.theme ? league.theme.sharedGoal : 'Set your own goal.'} Check in each week and vote with your league.</Body>}
+        <Body muted>{league.mode === 'theme' && league.theme ? (league.sharedGoal ?? league.theme.sharedGoal) : 'Set your own goal.'} Check in each week and vote with your league.</Body>}
     </Screen>
   );
 }

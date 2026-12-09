@@ -8,8 +8,11 @@ import * as S from '../records';
 import { withMutationLock } from '../db/mutations';
 import { action, actor, cachedActors, admin, choice, fail, iso, league, memberLeague, object, recordText, roundNumber, routeApp, text } from './common';
 
+import { readingGoalsByDuration } from '../theme-goals';
+
 export const themes: C.Theme[] = [
-  { id: 'reading', name: 'Reading', category: 'reading', sharedGoal: 'Read 4 books this quarter' },
+  { id: 'reading', name: 'Reading', category: 'reading', sharedGoal: 'Read 4 books this quarter',
+    sharedGoals: readingGoalsByDuration },
   { id: 'fitness', name: 'Fitness', category: 'fitness', sharedGoal: 'Move for 30 minutes every day' },
   { id: 'writing', name: 'Writing', category: 'writing', sharedGoal: 'Write 500 words a day' },
 ];
@@ -81,9 +84,14 @@ export function leaguesRoutes(deps: AppDeps) {
     };
     if (request.visibility === 'open' && did !== OFFICIAL_LEAGUE_CREATOR_DID) fail(403, 'forbidden', 'Only the official league creator can create open leagues.');
     if (startTime + R.roundCountFor[request.duration] * R.WEEK <= deps.now()) fail(400, 'invalid_request', 'The league must not already be finished.');
-    const theme = request.mode === 'theme' ? themes.find(t => t.id === request.themeId) : undefined;
-    if (request.mode === 'theme' && !theme) fail(400, 'invalid_request', 'themeId must be one of GET /themes.');
+    const preset = request.mode === 'theme' ? themes.find(t => t.id === request.themeId) : undefined;
+    if (request.mode === 'theme' && !preset) fail(400, 'invalid_request', 'themeId must be one of GET /themes.');
     if (request.mode === 'ownGoals' && request.themeId) fail(400, 'invalid_request', 'An own-goals league does not have a themeId.');
+    if (!preset && b.sharedGoal !== undefined) fail(400, 'invalid_request', 'Only themed leagues have a shared goal.');
+    const theme = preset && { ...preset, sharedGoal: b.sharedGoal === undefined
+      ? preset.sharedGoals?.[request.duration] ?? preset.sharedGoal
+      : recordText(b.sharedGoal, 'sharedGoal', fields.sharedGoal) };
+    if (theme) request.sharedGoal = theme.sharedGoal;
     const pds = await deps.atproto.restore(did);
     await actor(deps, did);
     const created = await S.createLeagueSpace(pds, did);
@@ -127,20 +135,29 @@ export function leaguesRoutes(deps: AppDeps) {
       fail(409, 'conflict', 'League deletion is in progress.');
     }
     const fields = object(await c.req.json().catch(() => null));
-    if (Object.keys(fields).some(key => key !== 'name')) fail(400, 'invalid_request', 'Only the league name can be changed.');
-    const name = recordText(fields.name, 'name', leagueSchema.defs.main.record.properties.name);
+    const keys = Object.keys(fields);
+    if (!keys.length || keys.some(key => key !== 'name' && key !== 'sharedGoal')) fail(400, 'invalid_request', 'Provide a name or shared goal.');
+    if (fields.sharedGoal !== undefined && active.mode !== 'theme') fail(400, 'invalid_request', 'Only themed leagues have a shared goal.');
+    const limits = leagueSchema.defs.main.record.properties;
+    const changes = {
+      ...(fields.name !== undefined && { name: recordText(fields.name, 'name', limits.name) }),
+      ...(fields.sharedGoal !== undefined && { sharedGoal: recordText(fields.sharedGoal, 'sharedGoal', limits.sharedGoal) }),
+    };
     if (active.uri !== S.spaceRef(did, id)) throw new Error('League Space does not match its authority.');
     const pds = await deps.atproto.restore(did);
     const target = { space: active.uri, repo: did, collection: S.COLLECTIONS.league, rkey: S.SELF_RKEY };
     const current = await S.getRecord(pds, target);
-    if (current.value.name !== name) {
+    const matches = (value: Record<string, unknown>) => Object.entries(changes).every(([key, v]) => value[key] === v);
+    const desired = { ...current.value, ...changes };
+    if (!matches(current.value)) {
       // Re-read after an uncertain PDS response. A retry can finish the index write alone.
-      try { await S.putRecord(pds, { ...target, record: { ...current.value, name } }); }
+      try { await S.putRecord(pds, { ...target, record: desired }); }
       catch (error) {
-        if ((await S.getRecord(pds, target)).value.name !== name) throw error;
+        if (!matches((await S.getRecord(pds, target)).value)) throw error;
       }
     }
-    await D.run(deps.db, 'UPDATE leagues SET name = ? WHERE id = ? AND admin_did = ?', name, id, did);
+    await D.run(deps.db, 'UPDATE leagues SET name = ?, shared_goal = ? WHERE id = ? AND admin_did = ?',
+      String(desired.name), typeof desired.sharedGoal === 'string' ? desired.sharedGoal : active.shared_goal, id, did);
     return c.body(null, 204);
   });
   app.delete('/leagues/:id', async c => {

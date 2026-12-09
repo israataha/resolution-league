@@ -592,6 +592,11 @@ let photo: BlobRef;
   assert.equal(base.id, space.split('/').pop());
   assert.equal(base.uri, `${space}/${DIDS.alice}/${COLLECTIONS.league}/self`);
   assert.equal(base.endsAt, '2027-04-05T00:00:00.000Z', '13 weeks after the start');
+  const annual = { ...league, duration: 'annual' as const };
+  assert.equal(leagueFromRecord(space, DIDS.alice, annual, actor(DIDS.alice)).sharedGoal, 'Read 12 books this year');
+  for (const sharedGoal of ['My custom target', 'Read 4 books this quarter']) {
+    assert.equal(leagueFromRecord(space, DIDS.alice, { ...annual, sharedGoal }, actor(DIDS.alice)).sharedGoal, sharedGoal);
+  }
   assert.equal(base.themeId, 'reading');
   assert.equal(parseLeague({ ...league, duration: 'decade' }), undefined);
   assert.equal(parseLeague('nope'), undefined);

@@ -1,3 +1,4 @@
+import { defaultLeagueTarget, validLeagueTarget } from '@/lib/leagueTarget';
 import { openGoalPlan } from '@/components/LeagueGoalPlan';
 import * as Clipboard from 'expo-clipboard';
 import { router } from 'expo-router';
@@ -51,6 +52,10 @@ export default function StartLeague() {
   const [name, setName] = useState<string | undefined>();
   const [icon, setIcon] = useState<IconName | undefined>();
   const [duration, setDuration] = useState<Duration>('quarter');
+  const [targetDrafts, setTargetDrafts] = useState<Record<string, string>>({});
+  const targetKey = `${theme?.id}/${duration}`;
+  const target = targetDrafts[targetKey] ?? (theme ? defaultLeagueTarget(theme, duration) : '');
+  const targetValid = mode === 'ownGoals' || validLeagueTarget(target);
   const [start, setStart] = useState(nextMonday);
   const [visibility, setVisibility] = useState<Visibility>('inviteOnly');
   const [created, setCreated] = useState<CreateLeagueResponse>();
@@ -63,7 +68,7 @@ export default function StartLeague() {
   const suggestedIcon = mode === 'theme' && theme ? iconForCategory(theme.category) : 'goals-active';
   const chosenIcon = icon ?? suggestedIcon;
   const selectedVisibility = official ? visibility : 'inviteOnly';
-  const nextAllowed = step === 0 ? mode === 'ownGoals' || !!theme : !!title;
+  const nextAllowed = step === 0 ? mode === 'ownGoals' || !!theme : !!title && targetValid;
   const goHome = () => router.replace('/');
   function back() {
     if (pending.current) return;
@@ -73,12 +78,12 @@ export default function StartLeague() {
     else goHome();
   }
   async function submit() {
-    if (pending.current || created || uncertain || !title || (mode === 'theme' && !theme)) return;
+    if (pending.current || created || uncertain || !title || !targetValid || (mode === 'theme' && !theme)) return;
     pending.current = true;
     setFeedback('');
     try {
       const result = await create.mutateAsync({ name: title, description: '', icon: chosenIcon, duration,
-        startsAt: start.toISOString(), mode, ...(mode === 'theme' && theme ? { themeId: theme.id } : {}), visibility: selectedVisibility });
+        startsAt: start.toISOString(), mode, ...(mode === 'theme' && theme ? { themeId: theme.id, sharedGoal: target.trim() } : {}), visibility: selectedVisibility });
       setCreated(result);
     } catch (error) {
       if (error instanceof ApiRequestError && error.status >= 400 && error.status < 500) {
@@ -140,7 +145,7 @@ export default function StartLeague() {
             {themes.isPending ? <LoadingState /> : themes.isError ? <ErrorState error={themes.error} onRetry={themes.refetch} /> :
               !themes.data.length ? <Body>No themes are available. Choose Own goals to continue.</Body> :
               <View style={styles.grid}>{themes.data.map(t =>
-                <Choice key={t.id} title={t.name} detail={t.sharedGoal} active={theme?.id === t.id} icon={iconForCategory(t.category)} onPress={() => setThemeId(t.id)} />)}</View>}</>}
+                <Choice key={t.id} title={t.name} detail={defaultLeagueTarget(t, duration)} active={theme?.id === t.id} icon={iconForCategory(t.category)} onPress={() => setThemeId(t.id)} />)}</View>}</>}
         </>}
         {step === 1 && <>
           <Field label="Name"><TextInput accessibilityLabel="League name" value={name ?? title} onChangeText={setName} placeholder="League name" maxLength={80} style={inputStyle} /></Field>
@@ -148,6 +153,8 @@ export default function StartLeague() {
             <Pressable key={i} accessibilityRole="radio" accessibilityLabel={`Use ${i} icon`} accessibilityState={{ checked: i === chosenIcon }}
               onPress={() => setIcon(i)} style={[styles.icon, i === chosenIcon && styles.active]}><IconTile name={i} size={42} /></Pressable>)}</View></Field>
           <Field label="How long?"><Segmented label="League length" options={[...lengths]} value={duration} onChange={setDuration} /><Body size={13} muted>{roundCountFor[duration]} weekly rounds</Body></Field>
+          {mode === 'theme' && <Field label="League target"><TextInput accessibilityLabel="League target" value={target} onChangeText={value => setTargetDrafts(prev => ({ ...prev, [targetKey]: value }))} style={inputStyle} multiline />
+            {!targetValid && <Body size={13}>Enter a target of up to 300 characters.</Body>}</Field>}
           <Field label="Starts"><StartDate value={start} onChange={setStart} /></Field>
           <Field label="Who can join?"><View style={styles.row}>
             <Choice title="Invite only" detail="People with your link" active={selectedVisibility === 'inviteOnly'} onPress={() => setVisibility('inviteOnly')} />
@@ -157,7 +164,7 @@ export default function StartLeague() {
         {step === 2 && <>
           <Card style={styles.card}><View style={styles.member}><IconTile name={chosenIcon} size={54} /><View style={{ flex: 1 }}><Heading>{title}</Heading><Body size={13} muted>You&apos;re the admin</Body></View></View>
             {[
-              ['Goal', mode === 'theme' ? theme?.sharedGoal : 'Each member sets their own'],
+              ['Goal', mode === 'theme' ? target.trim() : 'Each member sets their own'],
               ['Type', mode === 'theme' ? `Same goal · ${theme?.name} theme` : 'Own goals'],
               ['Length', `${lengths.find(l => l.value === duration)?.label} · ${roundCountFor[duration]} weekly rounds`],
               ['Starts', formatStartDay(start)],

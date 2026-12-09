@@ -15,6 +15,7 @@
           "icon": { "type": "string", "maxLength": 64, "description": "An emoji or icon name." },
           "duration": { "type": "string", "knownValues": ["month", "quarter", "annual"] },
           "mode": { "type": "string", "knownValues": ["theme", "ownGoals"] },
+          "sharedGoal": { "type": "string", "maxLength": 3000, "maxGraphemes": 300 },
           "themeId": { "type": "string", "maxLength": 64, "description": "Set when mode is 'theme'." },
           "visibility": { "type": "string", "knownValues": ["open", "inviteOnly"] },
           "startsAt": { "type": "string", "format": "datetime", "description": "Start of round 1." },

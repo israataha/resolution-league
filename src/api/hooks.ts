@@ -36,6 +36,7 @@ function useWrite<A, R>(fn: (a: A) => Promise<R>) {
 }
 
 export const useThemes = (enabled: boolean) => useQuery({ queryKey: ['themes'], queryFn: api.themes, enabled });
+export const useSetLeagueTarget = () => useWrite(({ id, sharedGoal }: { id: string; sharedGoal: string }) => api.setLeagueTarget(id, sharedGoal));
 export const useRenameLeague = () => useWrite(({ id, name }: { id: string; name: string }) => api.renameLeague(id, name));
 
 export function useDeleteLeague() {

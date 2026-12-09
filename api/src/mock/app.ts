@@ -1,3 +1,4 @@
+import { validLeagueTarget } from '../league-target-validation';
 import { validLeagueName } from '../league-name';
 import { OFFICIAL_LEAGUE_CREATOR_DID } from '../league-policy';
 // Mock implementation of every route in src/contract.ts, backed by src/mock/data.ts.
@@ -128,7 +129,7 @@ function summary(l: D.MockLeague, me: string): C.LeagueSummary {
     icon: l.icon,
     duration: l.duration,
     mode: l.mode,
-    theme: l.theme,
+    theme: l.theme && { ...l.theme, sharedGoal: l.sharedGoal ?? l.theme.sharedGoal },
     sharedGoal: l.sharedGoal,
     memberCount: l.members.length,
     round: D.round(l, next.n),
@@ -226,7 +227,8 @@ app.get('/leagues/open', (c) => {
       icon: l.icon,
       duration: l.duration,
       mode: l.mode,
-      theme: l.theme,
+      theme: l.theme && { ...l.theme, sharedGoal: l.sharedGoal ?? l.theme.sharedGoal },
+      sharedGoal: l.sharedGoal,
       memberCount: l.members.length,
       startsAt: D.iso(l.startsAt),
     })),
@@ -247,10 +249,11 @@ app.post('/leagues', async (c) => {
   const start = Date.parse(b.startsAt);
   if (!/^\d{4}-\d\d-\d\dT.*(?:Z|[+-]\d\d:\d\d)$/.test(b.startsAt) || !Number.isFinite(start) || start + D.roundCountFor[b.duration] * R.WEEK <= D.NOW)
     return err(c, 400, 'invalid_request', 'Use a timestamp with a timezone for a league that has not ended.');
-  if (b.mode === 'ownGoals' && b.themeId !== undefined) return err(c, 400, 'invalid_request', 'An own-goals league does not have a themeId.');
+  if (b.mode === 'ownGoals' && (b.themeId !== undefined || b.sharedGoal !== undefined)) return err(c, 400, 'invalid_request', 'An own-goals league cannot set a theme or league target.');
   if (b.visibility === 'open' && me !== OFFICIAL_LEAGUE_CREATOR_DID) return err(c, 403, 'forbidden', 'Only the official league creator can create open leagues.');
   const theme = b.themeId ? D.themes.find((t) => t.id === b.themeId) : undefined;
   if (b.mode === 'theme' && !theme) return err(c, 400, 'invalid_request', 'themeId must be one of GET /themes');
+  if (b.sharedGoal !== undefined && !validLeagueTarget(b.sharedGoal)) return err(c, 400, 'invalid_request', 'Enter a valid league target.');
   const id = `l${Date.now().toString(36)}-${nextLeagueNumber++}`;
   D.leagues.push({
     id,
@@ -260,7 +263,7 @@ app.post('/leagues', async (c) => {
     duration: b.duration,
     mode: b.mode,
     theme,
-    sharedGoal: theme?.sharedGoal,
+    sharedGoal: theme ? b.sharedGoal?.trim() ?? theme.sharedGoals?.[b.duration] ?? theme.sharedGoal : undefined,
     visibility: b.visibility,
     startsAt: start,
     admin: me,
@@ -275,11 +278,13 @@ app.patch('/leagues/:id', async (c) => {
   const r = memberLeague(c);
   if (r.error) return r.error;
   const { l, me } = r;
-  if (l.admin !== me) return err(c, 403, 'forbidden', 'Only the league admin can rename this league');
+  if (l.admin !== me) return err(c, 403, 'forbidden', 'Only the league admin can update this league');
   const body = await c.req.json().catch(() => null);
-  const name = typeof body?.name === 'string' ? body.name.trim() : '';
-  if (!validLeagueName(name)) return err(c, 400, 'invalid_request', 'Enter a league name of 1 to 80 characters.');
-  l.name = name;
+  if (!body || (body.name === undefined && body.sharedGoal === undefined)) return err(c, 400, 'invalid_request', 'Provide a league name or target.');
+  if (body.name !== undefined && (typeof body.name !== 'string' || !validLeagueName(body.name))) return err(c, 400, 'invalid_request', 'Enter a league name of 1 to 80 characters.');
+  if (body.sharedGoal !== undefined && (l.mode !== 'theme' || !validLeagueTarget(body.sharedGoal))) return err(c, 400, 'invalid_request', 'Enter a valid themed league target.');
+  if (body.name !== undefined) l.name = body.name.trim();
+  if (body.sharedGoal !== undefined) l.sharedGoal = body.sharedGoal.trim();
   return c.body(null, 204);
 });
 
@@ -322,7 +327,7 @@ app.get('/leagues/:id', (c) => {
     description: l.description,
     duration: l.duration,
     mode: l.mode,
-    theme: l.theme,
+    theme: l.theme && { ...l.theme, sharedGoal: l.sharedGoal ?? l.theme.sharedGoal },
     sharedGoal: l.sharedGoal,
     visibility: l.visibility,
     startsAt: D.iso(l.startsAt),
@@ -382,7 +387,8 @@ app.get('/invites/:code', (c) => {
       icon: l.icon,
       duration: l.duration,
       mode: l.mode,
-      theme: l.theme,
+      theme: l.theme && { ...l.theme, sharedGoal: l.sharedGoal ?? l.theme.sharedGoal },
+      sharedGoal: l.sharedGoal,
       visibility: l.visibility,
       startsAt: D.iso(l.startsAt),
       roundCount: D.roundCountFor[l.duration],

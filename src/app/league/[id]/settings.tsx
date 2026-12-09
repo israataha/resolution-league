@@ -4,11 +4,12 @@ import { TextInput } from 'react-native';
 
 import { validLeagueName } from '../../../../api/src/league-name';
 import type { LeagueDetail } from '@/api/contract';
-import { useLeague, useRenameLeague } from '@/api/hooks';
+import { useLeague, useRenameLeague, useSetLeagueTarget } from '@/api/hooks';
 import { DeleteLeagueControl } from '@/components/DeleteLeagueControl';
 import { Button, Card, inputStyle } from '@/components/ui/primitives';
 import { ErrorState, LoadingState, Screen, ScreenHeader } from '@/components/ui/Screen';
 import { Body, Heading } from '@/components/ui/Text';
+import { validLeagueTarget } from '@/lib/leagueTarget';
 import { brand } from '@/theme/brand';
 
 export default function LeagueSettingsScreen() {
@@ -43,7 +44,25 @@ function AdminSettings({ league }: { league: LeagueDetail }) {
         <Button title="Save name" loading={rename.isPending} disabled={!valid || name === league.name}
           onPress={() => rename.mutate({ id: league.id, name }, { onSuccess: () => setDraft(null) })} />
       </Card>
+      {league.mode === 'theme' && <TargetSettings league={league} />}
       <DeleteLeagueControl league={league} />
     </>
   );
+}
+
+function TargetSettings({ league }: { league: LeagueDetail }) {
+  const update = useSetLeagueTarget();
+  const [draft, setDraft] = useState<string | null>(null);
+  const target = draft ?? league.sharedGoal ?? '';
+  const valid = validLeagueTarget(target);
+  return <Card style={{ gap: 12 }}>
+    <Heading accessibilityRole="header">League target</Heading>
+    <TextInput accessibilityLabel="League target" style={inputStyle} value={target} editable={!update.isPending}
+      multiline onChangeText={value => { update.reset(); setDraft(value); }} />
+    {!valid && <Body accessibilityLiveRegion="polite">Enter a target of up to 300 characters.</Body>}
+    {update.error && <Body accessibilityRole="alert" color={brand.deepCoral}>{update.error.message}</Body>}
+    {update.isSuccess && <Body accessibilityLiveRegion="polite">League target saved.</Body>}
+    <Button title="Save league target" loading={update.isPending} disabled={!valid || target.trim() === league.sharedGoal}
+      onPress={() => update.mutate({ id: league.id, sharedGoal: target.trim() }, { onSuccess: () => setDraft(null) })} />
+  </Card>;
 }

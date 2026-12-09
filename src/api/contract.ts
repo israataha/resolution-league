@@ -61,6 +61,7 @@ export interface Theme {
   name: string; // e.g. "Reading"
   icon?: string;
   category: string;
+  sharedGoals?: Record<Duration, string>;
   sharedGoal: string; // e.g. "Read 4 books this quarter"
 }
 
@@ -136,6 +137,7 @@ export interface OpenLeague {
   duration: Duration;
   mode: LeagueMode;
   theme?: Theme;
+  sharedGoal?: string;
   memberCount: number;
   startsAt: string;
 }
@@ -191,8 +193,13 @@ export interface CreateLeagueRequest {
   duration: Duration;
   startsAt: string;
   mode: LeagueMode;
+  sharedGoal?: string;
   themeId?: string; // required when mode = "theme"
   visibility: Visibility;
+}
+export interface UpdateLeagueRequest {
+  name?: string;
+  sharedGoal?: string;
 }
 export interface CreateLeagueResponse {
   id: string;
@@ -221,6 +228,7 @@ export interface InvitePreview {
     duration: Duration;
     mode: LeagueMode;
     theme?: Theme;
+    sharedGoal?: string;
     visibility: Visibility;
     startsAt: string;
     roundCount: number;

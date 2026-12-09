@@ -1,3 +1,4 @@
+import { readingGoalsByDuration } from '../theme-goals';
 import type { Actor, Award, Checkin, CreateAwardRequest, CreateGoalRequest, CreateLeagueRequest, Duration, Goal, LeagueDetail, LeagueRef, Mood, Period, PrivateCheckinFields, WeeklyCheckinFields } from '../contract';
 import { leagueIdOf } from './spaces';
 import {
@@ -56,6 +57,7 @@ export function leagueToRecord(req: CreateLeagueRequest, now = new Date()): Leag
     ...(req.icon ? { icon: req.icon } : {}),
     duration: req.duration,
     mode: req.mode,
+    ...(req.sharedGoal ? { sharedGoal: req.sharedGoal } : {}),
     ...(req.themeId ? { themeId: req.themeId } : {}),
     visibility: req.visibility,
     startsAt: req.startsAt,
@@ -65,14 +67,15 @@ export function leagueToRecord(req: CreateLeagueRequest, now = new Date()): Leag
 
 export function parseLeague(v: unknown): LeagueRecord | undefined {
   if (!isObj(v) || !str(v.name) || !str(v.description) || !oneOf(v.duration, DURATIONS) || !oneOf(v.mode, ['theme', 'ownGoals'] as const)) return;
-  if (!oneOf(v.visibility, ['open', 'inviteOnly'] as const) || !str(v.startsAt) || !str(v.createdAt) || !optStr(v.icon) || !optStr(v.themeId)) return;
+  if (!oneOf(v.visibility, ['open', 'inviteOnly'] as const) || !str(v.startsAt) || !str(v.createdAt) || !optStr(v.icon) || !optStr(v.themeId) || !optStr(v.sharedGoal)) return;
   return v as unknown as LeagueRecord;
 }
 
 /** The league fields a stored record can fill; the rest of LeagueDetail (round, members, me) is computed elsewhere. */
-export type LeagueBase = Pick<LeagueDetail, 'id' | 'uri' | 'name' | 'description' | 'icon' | 'duration' | 'mode' | 'visibility' | 'startsAt' | 'endsAt' | 'admin'> & { themeId?: string };
+export type LeagueBase = Pick<LeagueDetail, 'id' | 'uri' | 'name' | 'description' | 'icon' | 'duration' | 'mode' | 'visibility' | 'startsAt' | 'endsAt' | 'admin'> & { themeId?: string; sharedGoal?: string };
 
 export function leagueFromRecord(space: SpaceRefString, authorityDid: string, rec: LeagueRecord, admin: Actor): LeagueBase {
+  const sharedGoal = rec.sharedGoal ?? (rec.mode === 'theme' && rec.themeId === 'reading' ? readingGoalsByDuration[rec.duration] : undefined);
   return {
     id: leagueIdOf(space),
     uri: recordUri(space, authorityDid, COLLECTIONS.league, 'self'),
@@ -81,6 +84,7 @@ export function leagueFromRecord(space: SpaceRefString, authorityDid: string, re
     ...(rec.icon ? { icon: rec.icon } : {}),
     duration: rec.duration,
     mode: rec.mode,
+    ...(sharedGoal ? { sharedGoal } : {}),
     ...(rec.themeId ? { themeId: rec.themeId } : {}),
     visibility: rec.visibility,
     startsAt: rec.startsAt,

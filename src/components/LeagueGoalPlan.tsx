@@ -51,7 +51,8 @@ function Plan({ league }: { league: LeagueDetail }) {
   const step = current.findIndex(goal => !goal);
   const period = periods[step];
   const parent = current[step - 1];
-  const text = drafts[period] ?? '';
+  const leagueTarget = step === 0 && league.mode === 'theme' ? league.sharedGoal : undefined;
+  const text = drafts[period] ?? leagueTarget ?? '';
   const exit = () => router.replace(`/league/${league.id}`);
   const failed = queries.find(q => q.isError);
   const header = <ScreenHeader title="Set up my goals" subtitle={league.name} />;
@@ -77,7 +78,7 @@ function Plan({ league }: { league: LeagueDetail }) {
     <Label>Step {step + 1} of {periods.length} · {period} goal</Label>
     <Heading>{goalPrompt[period]}</Heading>
     {parent && <Body>Part of: {parent.text}</Body>}
-    {!parent && league.sharedGoal && <Body>League goal: {league.sharedGoal}</Body>}
+    {leagueTarget && <><Body>League target: {leagueTarget}</Body><Body muted>Use the league target or edit it for your own goal.</Body></>}
     <TextInput accessibilityLabel={`Your ${period} goal`} style={inputStyle} value={text} onChangeText={value => setDrafts(prev => ({ ...prev, [period]: value }))} multiline />
     {error ? <Body accessibilityLiveRegion="polite">{error}</Body> : null}
     <Button title="Save and continue" disabled={!text.trim() || create.isPending} loading={create.isPending} onPress={save} />

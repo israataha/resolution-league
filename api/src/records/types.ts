@@ -31,6 +31,7 @@ export interface LeagueRecord {
   duration: Duration;
   mode: LeagueMode;
   themeId?: string;
+  sharedGoal?: string;
   visibility: Visibility;
   startsAt: string;
   createdAt: string;

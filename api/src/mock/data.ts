@@ -1,3 +1,4 @@
+import { readingGoalsByDuration } from '../theme-goals';
 import { OFFICIAL_LEAGUE_CREATOR_DID } from '../league-policy';
 // In-memory sample data for the mock API. It matches the screen mockups.
 // State lives in module memory, so it resets when the Worker restarts.
@@ -60,7 +61,7 @@ for (const actor of demoPeople) people[actor.did] = actor;
 // ---------- themes ----------
 
 export const themes: Theme[] = [
-  { id: 'reading', name: 'Reading', category: 'reading', sharedGoal: 'Read 4 books this quarter' },
+  { id: 'reading', name: 'Reading', category: 'reading', sharedGoal: readingGoalsByDuration.quarter, sharedGoals: readingGoalsByDuration },
   { id: 'fitness', name: 'Fitness', category: 'fitness', sharedGoal: 'Move for 30 minutes every day' },
   { id: 'writing', name: 'Writing', category: 'writing', sharedGoal: 'Write 500 words a day' },
 ];

@@ -92,6 +92,7 @@ export function toOpenLeague(r: LeagueRow): C.OpenLeague {
     mode: r.mode,
     ...(r.theme_id && { theme: toTheme(r) }),
     memberCount: r.member_count,
+    ...(r.shared_goal && { sharedGoal: r.shared_goal }),
     startsAt: r.starts_at,
   };
 }
