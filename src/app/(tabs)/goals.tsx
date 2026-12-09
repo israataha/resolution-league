@@ -36,7 +36,6 @@ export default function GoalsScreen() {
           <IconButton icon="plus" filled label="Add a goal" onPress={() => router.push({ pathname: '/new-goal', params: { period } })} />
         </View>
       }
-      refreshing={goals.isRefetching}
       onRefresh={goals.refetch}>
       <Segmented label="Goal period" options={periods} value={period} onChange={setPeriod} />
       {d ? (

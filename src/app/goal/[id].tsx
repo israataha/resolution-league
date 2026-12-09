@@ -23,7 +23,7 @@ export default function GoalScreen() {
 
   const { goal, history, checkins } = q.data;
   return (
-    <Screen header={<ScreenHeader title="Goal" subtitle={goal.league?.name ?? 'Private · only you'} />} refreshing={q.isRefetching} onRefresh={q.refetch}>
+    <Screen header={<ScreenHeader title="Goal" subtitle={goal.league?.name ?? 'Private · only you'} />} onRefresh={q.refetch}>
       <Card style={styles.card}>
         <Label>
           {periodLabel[goal.period]} goal · since {monthDay(goal.startsAt)}

@@ -70,7 +70,6 @@ export default function LeagueScreen() {
           </View>
         </View>
       }
-      refreshing={league.isRefetching}
       onRefresh={league.refetch}>
       {desktop ? <LeagueOverview id={id} current={l.round.n}>{content}</LeagueOverview> : content}
     </Screen>

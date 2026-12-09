@@ -36,7 +36,7 @@ export default function ProfileScreen() {
   const p = profile.data ?? (notFound ? { awards: [], leagues: [] } : undefined);
 
   return (
-    <Screen refreshing={profile.isRefetching} onRefresh={profile.refetch}>
+    <Screen onRefresh={profile.refetch}>
       {person ? (
         <View style={[styles.header, desktop && { alignItems: 'flex-start' }]}>
           <Avatar actor={person} size={96} />

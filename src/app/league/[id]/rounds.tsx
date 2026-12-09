@@ -38,7 +38,7 @@ export default function RoundsScreen() {
   const hidden = all.slice(cut);
 
   return (
-    <Screen header={header} refreshing={rounds.isRefetching} onRefresh={rounds.refetch}>
+    <Screen header={header} onRefresh={rounds.refetch}>
       <View style={styles.progress}>
         <ProgressBar value={progress} label={`${Math.round(progress * 100)}% through the league`} />
         <Body weight="bold" size={14}>

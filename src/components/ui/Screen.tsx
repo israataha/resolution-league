@@ -1,6 +1,6 @@
 import { useDesktop } from '@/components/web/useDesktop';
 import { router } from 'expo-router';
-import type { ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import { ActivityIndicator, Image, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -16,8 +16,11 @@ type ScreenProps = {
   header?: ReactNode;
   /** Pinned below the scrolling content (e.g. a submit button). */
   footer?: ReactNode;
-  refreshing?: boolean;
-  onRefresh?: () => void;
+  /**
+   * Pull to refresh. The spinner shows only while a pull's reload runs (return its promise),
+   * not for background loads like switching a filter or reloading after a save.
+   */
+  onRefresh?: () => unknown;
   /** Stack screens hide the native header and start under the status bar. */
   padTop?: boolean;
 };
@@ -35,9 +38,19 @@ export const CONTENT_MAX_WIDTH = 640;
 const MIN_TOP_GAP = 16;
 
 /** Cream page with a scrolling column, safe-area padding and pull to refresh. */
-export function Screen({ children, header, footer, refreshing, onRefresh, padTop = true }: ScreenProps) {
+export function Screen({ children, header, footer, onRefresh, padTop = true }: ScreenProps) {
   const desktop = useDesktop();
   const insets = useSafeAreaInsets();
+  const [pulling, setPulling] = useState(false);
+  const pull = async () => {
+    if (!onRefresh) return;
+    setPulling(true);
+    try {
+      await onRefresh();
+    } finally {
+      setPulling(false);
+    }
+  };
   return (
     <View style={[styles.page, desktop ? { width: '100%', maxWidth: 1340, alignSelf: 'center', paddingHorizontal: 40, paddingTop: 32 } : { paddingTop: padTop ? Math.max(insets.top, MIN_TOP_GAP) : 0, paddingLeft: insets.left, paddingRight: insets.right }]}>
       {header}
@@ -50,7 +63,7 @@ export function Screen({ children, header, footer, refreshing, onRefresh, padTop
         keyboardDismissMode="interactive"
         refreshControl={
           onRefresh ? (
-            <RefreshControl refreshing={!!refreshing} onRefresh={onRefresh} tintColor={brand.deepCoral} />
+            <RefreshControl refreshing={pulling} onRefresh={pull} tintColor={brand.deepCoral} />
           ) : undefined
         }>
         {children}

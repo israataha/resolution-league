@@ -30,7 +30,7 @@ export default function RoundDetailScreen() {
   const sorted = r.results ? [...r.checkins].sort((a, b) => (pointsFor.get(b.id) ?? 0) - (pointsFor.get(a.id) ?? 0)) : r.checkins;
 
   return (
-    <Screen header={header} refreshing={round.isRefetching} onRefresh={round.refetch}>
+    <Screen header={header} onRefresh={round.refetch}>
       {r.results?.length ? (
         <>
           <Podium entries={r.results.map((x) => ({ actor: x.author, name: displayName(x.author, me?.did), points: x.points, place: x.place }))} />
