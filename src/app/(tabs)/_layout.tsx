@@ -1,20 +1,18 @@
 import { Tabs } from 'expo-router';
 
 import { Icon } from '@/components/icons/Icon';
-import { brand, fonts } from '@/theme/brand';
-import { useClientOnlyValue } from '@/components/useClientOnlyValue';
+import { brand, fonts, ink } from '@/theme/brand';
 
 export default function TabLayout() {
   return (
     <Tabs
       screenOptions={{
+        headerShown: false,
         tabBarActiveTintColor: brand.deepCoral,
-        tabBarInactiveTintColor: brand.ink,
-        tabBarLabelStyle: { fontFamily: fonts.bodyMedium },
-        tabBarStyle: { backgroundColor: brand.cream, borderTopColor: brand.stone },
-        // Disable the static render of the header on web
-        // to prevent a hydration error in React Navigation v6.
-        headerShown: useClientOnlyValue(false, true),
+        tabBarInactiveTintColor: ink.muted,
+        tabBarLabelStyle: { fontFamily: fonts.bodyBold, fontSize: 12 },
+        tabBarStyle: { backgroundColor: brand.white, borderTopColor: brand.stone, borderTopWidth: 1.5 },
+        sceneStyle: { backgroundColor: brand.cream },
       }}>
       <Tabs.Screen
         name="index"

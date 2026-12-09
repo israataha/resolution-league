@@ -1,5 +1,216 @@
-import { Placeholder } from '@/components/Placeholder';
+import * as ImagePicker from 'expo-image-picker';
+import { router, useLocalSearchParams } from 'expo-router';
+import { useState } from 'react';
+import { Image, Pressable, StyleSheet, TextInput, View } from 'react-native';
 
-export default function Screen() {
-  return <Placeholder title="Weekly check-in" calls={['POST /leagues/:id/rounds/:n/checkin']} />;
+import { ApiRequestError, type LocalImage } from '@/api/client';
+import type { Mood } from '@/api/contract';
+import { useCheckin, useLeague } from '@/api/hooks';
+import { Icon, type IconName } from '@/components/icons/Icon';
+import { IconTile, leagueIconName } from '@/components/ui/LeagueIcon';
+import { Button, Card, inputStyle } from '@/components/ui/primitives';
+import { EmptyState, ErrorState, LoadingState, Screen, ScreenHeader } from '@/components/ui/Screen';
+import { Body, Heading, Label } from '@/components/ui/Text';
+import { brand } from '@/theme/brand';
+
+const moods: { value: Mood; label: string; icon: IconName }[] = [
+  { value: 'onTrack', label: 'On track', icon: 'on-track' },
+  { value: 'mixed', label: 'Mixed', icon: 'mixed' },
+  { value: 'offTrack', label: 'Off track', icon: 'off-track' },
+];
+
+const looksLikeUrl = (s: string) => /^https?:\/\/\S+\.\S+/.test(s.trim());
+
+export default function CheckInScreen() {
+  const { id, n } = useLocalSearchParams<{ id: string; n: string }>();
+  const round = Number(n);
+  const league = useLeague(id);
+  const checkin = useCheckin();
+  const [mood, setMood] = useState<Mood | null>(null);
+  const [link, setLink] = useState('');
+  const [text, setText] = useState('');
+  const [photos, setPhotos] = useState<LocalImage[]>([]);
+  const [error, setError] = useState<string | null>(null);
+
+  const header = (
+    <ScreenHeader
+      back="close"
+      title="Weekly check-in"
+      subtitle={league.data ? `${league.data.name} · Week ${round} of ${league.data.round.of}` : undefined}
+    />
+  );
+  if (league.isPending) return <Screen header={header} padTop={false}><LoadingState /></Screen>;
+  if (league.isError) return <Screen header={header} padTop={false}><ErrorState error={league.error} onRetry={league.refetch} /></Screen>;
+
+  const goal = league.data.me.weeklyGoal;
+  if (!goal) {
+    return (
+      <Screen header={header} padTop={false}>
+        <EmptyState icon="plan" title="Set a weekly goal first" message="Your check-in is proof of this week's goal." />
+      </Screen>
+    );
+  }
+
+  async function addPhoto() {
+    const res = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], quality: 0.7, allowsMultipleSelection: true, selectionLimit: 4 });
+    if (res.canceled) return;
+    const picked = res.assets.map((a, i) => ({
+      uri: a.uri,
+      name: a.fileName ?? `proof-${Date.now()}-${i}.jpg`,
+      type: a.mimeType ?? 'image/jpeg',
+    }));
+    setPhotos((p) => [...p, ...picked].slice(0, 4));
+  }
+
+  const linkOk = !link.trim() || looksLikeUrl(link);
+  const ready = !!mood && linkOk && (text.trim() || photos.length || link.trim());
+
+  function submit() {
+    if (!mood || !goal) return;
+    setError(null);
+    checkin.mutate(
+      {
+        leagueId: id,
+        n: round,
+        input: { goalId: goal.id, mood, text: text.trim(), links: link.trim() ? [link.trim()] : [], images: photos },
+      },
+      {
+        onSuccess: () => router.back(),
+        onError: (e) => setError(e instanceof ApiRequestError ? e.body.message : e.message),
+      },
+    );
+  }
+
+  return (
+    <Screen
+      padTop={false}
+      header={header}
+      footer={
+        <>
+          {error ? (
+            <Body size={14} weight="medium" color={brand.deepCoral} style={{ marginBottom: 8 }} accessibilityLiveRegion="polite">
+              {error}
+            </Body>
+          ) : null}
+          <Button title="Check in" onPress={submit} loading={checkin.isPending} disabled={!ready} />
+        </>
+      }>
+      <Card style={styles.goal}>
+        <IconTile name={leagueIconName(league.data)} size={48} />
+        <View style={{ flex: 1, gap: 2 }}>
+          <Heading size={18}>{goal.text}</Heading>
+          {goal.parent ? (
+            <Body size={13} muted>
+              Part of: {goal.parent.text}
+            </Body>
+          ) : null}
+        </View>
+      </Card>
+
+      <Heading size={20} accessibilityRole="header" style={{ marginTop: 6 }}>
+        How did it go this week?
+      </Heading>
+      <View style={styles.moods} accessibilityRole="radiogroup">
+        {moods.map((m) => {
+          const on = mood === m.value;
+          return (
+            <Pressable
+              key={m.value}
+              onPress={() => setMood(m.value)}
+              accessibilityRole="radio"
+              accessibilityState={{ checked: on }}
+              style={[styles.mood, on && styles.moodOn]}>
+              <Icon name={m.icon} size={36} />
+              <Body size={14} weight="bold">
+                {m.label}
+              </Body>
+            </Pressable>
+          );
+        })}
+      </View>
+
+      <Label style={{ marginTop: 6 }}>I did it, here&apos;s the proof</Label>
+      <View style={styles.photos}>
+        {photos.map((p) => (
+          <Pressable
+            key={p.uri}
+            onPress={() => setPhotos((all) => all.filter((x) => x.uri !== p.uri))}
+            accessibilityRole="button"
+            accessibilityLabel="Remove photo">
+            <Image source={{ uri: p.uri }} style={styles.thumb} />
+            <View style={styles.remove}>
+              <Icon name="close" size={14} />
+            </View>
+          </Pressable>
+        ))}
+        {photos.length < 4 ? (
+          <Pressable onPress={addPhoto} accessibilityRole="button" style={styles.addPhoto}>
+            <Icon name="camera" size={28} />
+            <Body size={13} weight="bold">
+              Add photo
+            </Body>
+          </Pressable>
+        ) : null}
+      </View>
+      <TextInput
+        value={link}
+        onChangeText={setLink}
+        placeholder="Or add a link: https://"
+        placeholderTextColor="#9A93A0"
+        keyboardType="url"
+        autoCapitalize="none"
+        autoCorrect={false}
+        accessibilityLabel="Or add a link"
+        style={[inputStyle, !linkOk && { borderColor: brand.deepCoral }]}
+      />
+      {!linkOk ? (
+        <Body size={13} color={brand.deepCoral}>
+          Links start with https://
+        </Body>
+      ) : null}
+
+      <Label style={{ marginTop: 6 }}>Reflection</Label>
+      <TextInput
+        value={text}
+        onChangeText={setText}
+        multiline
+        placeholder="A solid week: read on the train every morning…"
+        placeholderTextColor="#9A93A0"
+        accessibilityLabel="Reflection"
+        style={[inputStyle, styles.textarea]}
+      />
+    </Screen>
+  );
 }
+
+const styles = StyleSheet.create({
+  goal: { padding: 14, flexDirection: 'row', alignItems: 'center', gap: 12 },
+  moods: { flexDirection: 'row', gap: 8 },
+  mood: {
+    flex: 1,
+    alignItems: 'center',
+    gap: 6,
+    paddingVertical: 12,
+    borderRadius: 16,
+    borderWidth: 1.5,
+    borderColor: brand.stone,
+    backgroundColor: brand.white,
+  },
+  moodOn: { borderColor: brand.deepCoral, borderWidth: 2.5, backgroundColor: '#FFEDE4' },
+  photos: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  thumb: { width: 76, height: 76, borderRadius: 14 },
+  remove: { position: 'absolute', top: 4, right: 4, backgroundColor: brand.white, borderRadius: 10, padding: 3 },
+  addPhoto: {
+    width: 76,
+    height: 76,
+    borderRadius: 14,
+    borderWidth: 1.5,
+    borderStyle: 'dashed',
+    borderColor: brand.peach,
+    backgroundColor: brand.white,
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 2,
+  },
+  textarea: { minHeight: 110, paddingTop: 14, textAlignVertical: 'top' },
+});
