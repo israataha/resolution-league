@@ -1,0 +1,20 @@
+{
+  "lexicon": 1,
+  "id": "com.resolutionleague.membership",
+  "defs": {
+    "main": {
+      "type": "record",
+      "description": "A member's join record, in their own repo inside the league Space. The Space's member list (not this record) decides who may read and write.",
+      "key": "literal:self",
+      "record": {
+        "type": "object",
+        "required": ["joinedAt"],
+        "properties": {
+          "joinedAt": { "type": "string", "format": "datetime" },
+          "role": { "type": "string", "knownValues": ["admin", "member"] },
+          "invitedBy": { "type": "string", "format": "did" }
+        }
+      }
+    }
+  }
+}

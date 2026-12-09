@@ -1,6 +1,61 @@
 {
+  // Top level = LOCAL DEV only (wrangler dev / tests). Deployed Workers live in env.staging and env.production.
+  // Wrangler environments do NOT inherit bindings, vars, migrations or version_metadata: every binding below
+  // is repeated per env on purpose. When adding a binding (e.g. a D1 database `DB`), add it in ALL THREE places.
+  // Always deploy with `--env staging` / `--env production`. A bare `wrangler deploy` would publish this dev config
+  // under the production Worker name, so `npm run deploy` is disabled.
   "name": "resolution-league-api",
   "main": "src/index.ts",
   "compatibility_date": "2026-12-01",
-  "compatibility_flags": ["nodejs_compat"]
+  // nodejs_compat: the atproto OAuth libraries use node: crypto helpers.
+  // fetch_redirect_error: the OAuth resolvers fetch with `redirect: "error"`.
+  "compatibility_flags": ["nodejs_compat", "fetch_redirect_error"],
+  "vars": {
+    // "mock": any bearer token signs in as the sample user. "atproto": real sign-in (see README).
+    "AUTH_MODE": "mock",
+    "APP_ORIGIN": "http://127.0.0.1:8787"
+  },
+  "version_metadata": { "binding": "CF_VERSION" },
+  "durable_objects": { "bindings": [{ "name": "OAUTH_STATE", "class_name": "OAuthState" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["OAuthState"] }],
+  // Local dev database (wrangler dev creates it on disk; the id is only a label locally).
+  // Create it with: npm run db:migrate:local
+  "d1_databases": [{ "binding": "DB", "database_name": "resolution-league-dev", "database_id": "local-dev", "migrations_dir": "migrations" }],
+
+  "env": {
+    "staging": {
+      // Separate Worker => separate Durable Object state, secrets and URL.
+      "name": "resolution-league-api-staging",
+      "workers_dev": false,
+      "preview_urls": false,
+      "vars": {
+        // Start in "mock", flip to "atproto" once the secret exists and the origin is real (see DEPLOY.md).
+        "AUTH_MODE": "mock",
+        // The planned origin (not live yet). In atproto mode a placeholder origin makes the Worker answer 503 on every route.
+        "APP_ORIGIN": "https://api-staging.resolutionleague.com"
+      },
+      // Uncomment and fill in once the domain is decided (see DEPLOY.md "Attach a custom domain"):
+      // "routes": [{ "pattern": "api-staging.resolutionleague.com", "custom_domain": true }],
+      "version_metadata": { "binding": "CF_VERSION" },
+      "durable_objects": { "bindings": [{ "name": "OAUTH_STATE", "class_name": "OAuthState" }] },
+      "migrations": [{ "tag": "v1", "new_sqlite_classes": ["OAuthState"] }]
+      // Later waves: "d1_databases": [{ "binding": "DB", "database_name": "resolution-league-staging", "database_id": "<from d1 create>" }]
+    },
+    "production": {
+      "name": "resolution-league-api-production",
+      "workers_dev": false,
+      "preview_urls": false,
+      "vars": {
+        "AUTH_MODE": "mock",
+        // The planned origin (not live yet). It is the OAuth client's identity: changing it later signs everyone out.
+        "APP_ORIGIN": "https://api.resolutionleague.com"
+      },
+      // Uncomment once resolutionleague.com is confirmed to be a zone on this Cloudflare account. This creates the DNS record and certificate.
+      // "routes": [{ "pattern": "api.resolutionleague.com", "custom_domain": true }],
+      "version_metadata": { "binding": "CF_VERSION" },
+      "durable_objects": { "bindings": [{ "name": "OAUTH_STATE", "class_name": "OAuthState" }] },
+      "migrations": [{ "tag": "v1", "new_sqlite_classes": ["OAuthState"] }]
+      // Later waves: "d1_databases": [{ "binding": "DB", "database_name": "resolution-league-production", "database_id": "<from d1 create>" }]
+    }
+  }
 }

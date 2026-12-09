@@ -7,7 +7,7 @@ import { StatusBar } from 'expo-status-bar';
 import { useEffect, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
-import { SessionProvider, useSession } from '@/api/session-context';
+import { SessionProvider, useSession } from '@/auth/session';
 import { SplashAnimation } from '@/components/splash/SplashAnimation';
 import { brand } from '@/theme/brand';
 
@@ -46,17 +46,17 @@ export default function RootLayout() {
 }
 
 function RootNavigator() {
-  const { token } = useSession();
+  const { actor, isLoading } = useSession();
   const [splashDone, setSplashDone] = useState(false);
-  const ready = token !== undefined;
-  useAuthRedirect(token);
+  useAuthRedirect(isLoading ? undefined : !!actor);
 
-  // Swap the still native splash for the animated one once we know who is signed in.
+  // Keep the native splash up until fonts are loaded and the saved sign-in has been checked,
+  // then swap it for the animated one.
   useEffect(() => {
-    if (ready) SplashScreen.hideAsync();
-  }, [ready]);
+    if (!isLoading) SplashScreen.hideAsync();
+  }, [isLoading]);
 
-  if (!ready) return null;
+  if (isLoading) return null;
 
   return (
     <View style={styles.root}>
@@ -74,17 +74,18 @@ function RootNavigator() {
 }
 
 /**
- * Signed out: anything but a public route goes to sign-in.
- * Stack.Protected looped forever on this expo-router version, so this is done by hand.
+ * Signed out: anything but a public route goes to sign-in (which sends you on after sign-in).
+ * Stack.Protected throws "Maximum update depth exceeded" on sign-out with this expo-router
+ * version, so this is done by hand.
  */
-function useAuthRedirect(token: string | null | undefined) {
+function useAuthRedirect(signedIn: boolean | undefined) {
   const segments = useSegments();
   const first = segments[0] as string | undefined;
   useEffect(() => {
-    if (token === undefined) return;
+    if (signedIn === undefined) return;
     const isPublic = !!first && PUBLIC_ROUTES.has(first);
-    if (!token && !isPublic) router.replace('/sign-in');
-  }, [token, first]);
+    if (!signedIn && !isPublic) router.replace('/sign-in');
+  }, [signedIn, first]);
 }
 
 const styles = StyleSheet.create({ root: { flex: 1, backgroundColor: brand.cream } });

@@ -1,16 +1,18 @@
+import * as Clipboard from 'expo-clipboard';
 import { router, useLocalSearchParams } from 'expo-router';
 import * as WebBrowser from 'expo-web-browser';
 import { useState } from 'react';
-import { KeyboardAvoidingView, Platform, StyleSheet, TextInput, View, useWindowDimensions } from 'react-native';
+import { KeyboardAvoidingView, Platform, Pressable, StyleSheet, TextInput, View, useWindowDimensions } from 'react-native';
 import { SvgXml } from 'react-native-svg';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { useSession } from '@/api/session-context';
+import { useSession } from '@/auth/session';
 import { USE_IN_APP_MOCK } from '@/api/transport';
 import { BrandMark } from '@/components/BrandMark';
 import { SPLASH_BACKGROUND } from '@/components/splash/SplashAnimation';
 import { Button, inputStyle } from '@/components/ui/primitives';
 import { Body, Heading } from '@/components/ui/Text';
+import { DEMO_ACCOUNTS, type DemoAccount } from '@/constants/demoAccounts';
 import { GET_ATMOSPHERE_ACCOUNT_URL } from '@/constants/links';
 import { brand } from '@/theme/brand';
 
@@ -23,6 +25,16 @@ export default function SignInScreen() {
   const [handle, setHandle] = useState(USE_IN_APP_MOCK ? 'you.bsky.social' : '');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [copied, setCopied] = useState<string | null>(null);
+
+  async function pickDemo(account: DemoAccount) {
+    setHandle(account.handle);
+    setError(null);
+    if (account.password) {
+      await Clipboard.setStringAsync(account.password, { android: { isSensitive: true } });
+      setCopied(account.handle);
+    }
+  }
 
   async function submit() {
     if (!handle.trim()) return;
@@ -84,6 +96,37 @@ export default function SignInScreen() {
                 </Body>
               ) : null}
               <Button title="Continue" onPress={submit} loading={busy} disabled={!handle.trim()} />
+              {/* Demo accounts: remove before launch (see src/constants/demoAccounts.ts). The in-app mock takes any handle. */}
+              {USE_IN_APP_MOCK ? null : (
+                <>
+                  <Body size={13} weight="bold" muted style={{ marginTop: 4 }}>
+                    Demo accounts
+                  </Body>
+                  <View style={styles.chips}>
+                    {DEMO_ACCOUNTS.map((a) => {
+                      const active = handle === a.handle;
+                      return (
+                        <Pressable
+                          key={a.handle}
+                          onPress={() => pickDemo(a)}
+                          accessibilityRole="button"
+                          accessibilityLabel={`Use demo account ${a.name}`}
+                          accessibilityState={{ selected: active }}
+                          style={[styles.chip, active && styles.chipActive]}>
+                          <Body size={13} weight="medium" color={active ? brand.white : undefined}>
+                            {a.name}
+                          </Body>
+                        </Pressable>
+                      );
+                    })}
+                  </View>
+                  {copied === handle ? (
+                    <Body size={13} muted>
+                      Password copied. Paste it on the sign-in page.
+                    </Body>
+                  ) : null}
+                </>
+              )}
             </>
           ) : (
             <Button title="Sign in with your Atmosphere account" onPress={() => setAskHandle(true)} />
@@ -105,5 +148,8 @@ const styles = StyleSheet.create({
   hero: { alignItems: 'center', gap: 12 },
   title: { textAlign: 'center', lineHeight: 50 },
   center: { textAlign: 'center' },
+  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
+  chip: { borderWidth: 1, borderColor: brand.stone, backgroundColor: brand.white, borderRadius: 999, paddingHorizontal: 12, paddingVertical: 6 },
+  chipActive: { backgroundColor: brand.deepCoral, borderColor: brand.deepCoral },
   actions: { gap: 10, backgroundColor: 'rgba(255,249,243,0.92)', borderRadius: 24, padding: 16 },
 });

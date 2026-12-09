@@ -1,0 +1,34 @@
+{
+  "lexicon": 1,
+  "id": "com.resolutionleague.checkin",
+  "defs": {
+    "main": {
+      "type": "record",
+      "description": "A check-in against a goal. Weekly check-ins live in the league Space; monthly and quarterly ones in the person's private Space. Proof photos are blobs uploaded with com.atproto.repo.uploadBlob and referenced here.",
+      "key": "tid",
+      "record": {
+        "type": "object",
+        "required": ["period", "goal", "text", "createdAt"],
+        "properties": {
+          "period": { "type": "string", "knownValues": ["weekly", "monthly", "quarterly"] },
+          "league": { "type": "string", "maxLength": 512, "description": "Space ref (at:space/...) of the league. Unset for private check-ins." },
+          "round": { "type": "integer", "minimum": 1, "description": "Weekly only." },
+          "goal": { "type": "ref", "ref": "#goalRef" },
+          "mood": { "type": "string", "knownValues": ["onTrack", "mixed", "offTrack"] },
+          "text": { "type": "string", "maxLength": 10000, "maxGraphemes": 1000 },
+          "links": { "type": "array", "maxLength": 10, "items": { "type": "string", "format": "uri" } },
+          "images": { "type": "array", "maxLength": 4, "items": { "type": "blob", "accept": ["image/*"], "maxSize": 5000000 } },
+          "createdAt": { "type": "string", "format": "datetime" }
+        }
+      }
+    },
+    "goalRef": {
+      "type": "object",
+      "required": ["uri", "text"],
+      "properties": {
+        "uri": { "type": "string", "format": "at-uri" },
+        "text": { "type": "string", "maxLength": 3000, "maxGraphemes": 300, "description": "The goal's text when the check-in was written." }
+      }
+    }
+  }
+}

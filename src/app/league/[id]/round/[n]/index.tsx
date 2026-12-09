@@ -3,7 +3,7 @@ import { StyleSheet, View } from 'react-native';
 
 import type { Checkin, RoundDetail } from '@/api/contract';
 import { useRound } from '@/api/hooks';
-import { useMe } from '@/api/session-context';
+import { useMe } from '@/auth/session';
 import { Podium } from '@/components/Podium';
 import { ProofImage } from '@/components/ProofImage';
 import { Avatar, displayName } from '@/components/ui/Avatar';

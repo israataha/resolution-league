@@ -2,7 +2,7 @@ import { useLocalSearchParams } from 'expo-router';
 import { StyleSheet, View } from 'react-native';
 
 import { useLeague, useStandings } from '@/api/hooks';
-import { useMe } from '@/api/session-context';
+import { useMe } from '@/auth/session';
 import { Icon } from '@/components/icons/Icon';
 import { Avatar, displayName } from '@/components/ui/Avatar';
 import { Card, Pill } from '@/components/ui/primitives';

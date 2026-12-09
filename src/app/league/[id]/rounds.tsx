@@ -4,7 +4,7 @@ import { StyleSheet, View } from 'react-native';
 
 import type { RoundSummary } from '@/api/contract';
 import { useLeague, useRounds } from '@/api/hooks';
-import { useMe } from '@/api/session-context';
+import { useMe } from '@/auth/session';
 import { Chevron } from '@/components/LeagueRows';
 import { displayName } from '@/components/ui/Avatar';
 import { Button, Card, Pill, ProgressBar } from '@/components/ui/primitives';

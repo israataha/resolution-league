@@ -6,7 +6,7 @@ import { authRoutes, requireSession, type AppSession } from '../src/auth/routes'
 import { redirectAllowed } from '../src/auth/config';
 import { expiringStore } from '../src/auth/store';
 import mock from '../src/mock/app';
-import { createPersonalSpaces, PERSONAL_SPACE_SCOPE, PERSONAL_SPACE_TYPE } from '../src/auth/spaces';
+import { createPersonalSpaces, PERSONAL_SPACE_TYPE } from '../src/auth/spaces';
 
 const origin = 'http://127.0.0.1:8787';
 const flows = new Map<string, string>(); // atproto state id -> our state
@@ -93,13 +93,13 @@ console.log('auth flow OK');
 
 // Personal Space creation against a fake PDS
 type Call = { path: string; body?: any };
-function fakePds(scope: string, state: { exists: boolean; raceOnCreate?: boolean; broken?: boolean }) {
+function fakePds(state: { exists: boolean; raceOnCreate?: boolean; broken?: boolean; noScope?: boolean }) {
   const calls: Call[] = [];
   const res = (status: number, body: unknown) => new Response(JSON.stringify(body), { status });
   const spaces = createPersonalSpaces(async () => ({
-    scope,
     async fetch(path, init) {
       calls.push({ path: path.split('?')[0], body: init?.body ? JSON.parse(String(init.body)) : undefined });
+      if (state.noScope) return res(403, { error: 'ScopeMissingError' });
       if (state.broken) return res(500, { error: 'InternalServerError' });
       if (path.startsWith('/xrpc/com.atproto.space.getSpace')) {
         assert.ok(path.includes(encodeURIComponent(`at:space/did:plc:alice/${PERSONAL_SPACE_TYPE}/self`)), 'looks up the right space');
@@ -111,21 +111,21 @@ function fakePds(scope: string, state: { exists: boolean; raceOnCreate?: boolean
   return { spaces, calls };
 }
 {
-  const a = fakePds(`atproto ${PERSONAL_SPACE_SCOPE}`, { exists: false });
+  const a = fakePds({ exists: false });
   await a.spaces.ensure('did:plc:alice');
   assert.equal(a.calls.length, 2);
   assert.deepEqual(a.calls[1], {
     path: '/xrpc/com.atproto.space.createSpace',
     body: { spaceType: PERSONAL_SPACE_TYPE, skey: 'self', policy: { $type: 'com.atproto.personalspace.policy' } },
   });
-  const b = fakePds(`atproto ${PERSONAL_SPACE_SCOPE}`, { exists: true });
+  const b = fakePds({ exists: true });
   await b.spaces.ensure('did:plc:alice');
   assert.equal(b.calls.length, 1, 'existing space is not created again');
-  const c = fakePds(`atproto ${PERSONAL_SPACE_SCOPE}`, { exists: false, raceOnCreate: true });
+  const c = fakePds({ exists: false, raceOnCreate: true });
   await c.spaces.ensure('did:plc:alice');
-  const d = fakePds('atproto', { exists: false });
+  const d = fakePds({ exists: false, noScope: true });
   await d.spaces.ensure('did:plc:alice');
-  assert.equal(d.calls.length, 0, 'scope not granted: skip quietly');
-  await assert.rejects(fakePds(`atproto ${PERSONAL_SPACE_SCOPE}`, { exists: false, broken: true }).spaces.ensure('did:plc:alice'));
+  assert.equal(d.calls.length, 1, 'scope not granted: one lookup, then skip quietly without creating');
+  await assert.rejects(fakePds({ exists: false, broken: true }).spaces.ensure('did:plc:alice'));
   console.log('personal space OK');
 }

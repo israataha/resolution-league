@@ -3,7 +3,7 @@ import { StyleSheet, View } from 'react-native';
 
 import { ApiRequestError } from '@/api/client';
 import { useInvite, useJoinByInvite } from '@/api/hooks';
-import { useSession } from '@/api/session-context';
+import { useSession } from '@/auth/session';
 import { Icon, type IconName } from '@/components/icons/Icon';
 import { AvatarStack, displayName } from '@/components/ui/Avatar';
 import { IconTile, leagueIconName } from '@/components/ui/LeagueIcon';
@@ -15,7 +15,7 @@ import { brand } from '@/theme/brand';
 
 export default function InviteScreen() {
   const { code } = useLocalSearchParams<{ code: string }>();
-  const { token } = useSession();
+  const { actor } = useSession();
   const invite = useInvite(code);
   const join = useJoinByInvite();
 
@@ -30,7 +30,7 @@ export default function InviteScreen() {
 
   function accept() {
     // Invite links can be opened signed out: sign in first, then come back here.
-    if (!token) return router.push({ pathname: '/sign-in', params: { next: `/invite/${code}` } });
+    if (!actor) return router.push({ pathname: '/sign-in', params: { next: `/invite/${code}` } });
     join.mutate(code, {
       onSuccess: (r) => router.replace(`/league/${r.leagueId}`),
     });
@@ -56,7 +56,7 @@ export default function InviteScreen() {
             <Button title="You're in. Open the league" onPress={() => router.replace(`/league/${l.id}`)} />
           ) : (
             <Button
-              title={token ? (l.mode === 'ownGoals' ? 'Join and set my goal' : 'Join league') : 'Sign in to join'}
+              title={actor ? (l.mode === 'ownGoals' ? 'Join and set my goal' : 'Join league') : 'Sign in to join'}
               onPress={accept}
               loading={join.isPending}
             />

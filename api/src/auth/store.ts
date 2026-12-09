@@ -1,4 +1,3 @@
-import { createHash, randomBytes } from 'node:crypto';
 
 /** Small expiring key-value store. `take` reads and deletes in one step, for single-use values. */
 export interface Store<T> {
@@ -8,7 +7,7 @@ export interface Store<T> {
   take(key: string): Promise<T | undefined> | T | undefined;
 }
 
-export const nonce = () => randomBytes(32).toString('base64url');
+export const nonce = () => btoa(String.fromCharCode(...crypto.getRandomValues(new Uint8Array(32)))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 
 /** In-memory store for local development and tests. Lost on restart. */
 export function expiringStore<T>(ttl: number, max = 4096): Store<T> {
@@ -42,32 +41,29 @@ export function expiringStore<T>(ttl: number, max = 4096): Store<T> {
 export type StoreFactory = <T>(namespace: string, ttl: number) => Store<T>;
 export const memoryStores: StoreFactory = (_ns, ttl) => expiringStore(ttl);
 
-/**
- * Durable store used inside the Cloudflare container. It talks to the SQLite-backed
- * OAuthState Durable Object through the Worker's internal state gateway (see cloudflare/worker.ts).
- */
-export const STATE_HOST = 'resolutionleague-state.internal';
-export const cloudStores: StoreFactory = (namespace, ttl) => {
-  async function request(method: string, key: string, body?: unknown) {
-    const hash = createHash('sha256').update(key).digest('hex');
-    const res = await fetch(`http://${STATE_HOST}/${namespace}/${hash}`, {
-      method,
-      redirect: 'error',
-      signal: AbortSignal.timeout(5000),
-      ...(body !== undefined && { body: JSON.stringify(body), headers: { 'content-type': 'application/json' } }),
-    });
-    if (res.status === 404 || res.status === 204) return undefined;
-    if (!res.ok) throw new Error('Session storage unavailable.');
-    return res.json();
-  }
-  return {
-    get: (key) => request('GET', key),
-    set: async (key, value) => {
-      await request('PUT', key, { value, expires: Date.now() + ttl });
-    },
-    del: async (key) => {
-      await request('DELETE', key);
-    },
-    take: (key) => request('POST', key),
+/** Durable store backed by the OAuthState Durable Object (see src/do/oauth-state.ts). */
+export function durableStores(ns: DurableObjectNamespace): StoreFactory {
+  return <T>(namespace: string, ttl: number): Store<T> => {
+    async function request(method: string, key: string, body?: unknown): Promise<T | undefined> {
+      const hash = [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(key)))].map((b) => b.toString(16).padStart(2, '0')).join('');
+      // A stub belongs to the request that made it, so get a fresh one each time.
+      const res = await ns.getByName('resolution-league').fetch(`http://state/${namespace}/${hash}`, {
+        method,
+        ...(body !== undefined && { body: JSON.stringify(body), headers: { 'content-type': 'application/json' } }),
+      });
+      if (res.status === 404 || res.status === 204) return undefined;
+      if (!res.ok) throw new Error('Session storage unavailable.');
+      return (await res.json()) as T;
+    }
+    return {
+      get: (key) => request('GET', key),
+      set: async (key, value) => {
+        await request('PUT', key, { value, expires: Date.now() + ttl });
+      },
+      del: async (key) => {
+        await request('DELETE', key);
+      },
+      take: (key) => request('POST', key),
+    };
   };
-};
+}

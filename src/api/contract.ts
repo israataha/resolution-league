@@ -45,6 +45,10 @@ export interface Actor {
   handle: string;
   displayName?: string;
   avatar?: string; // image URL
+  /** Bio from their Bluesky profile. */
+  description?: string;
+  /** e.g. "she/her", from their Bluesky profile. */
+  pronouns?: string;
 }
 
 export interface LeagueRef {
@@ -337,7 +341,9 @@ export interface RoundSummary {
   checkinDueAt: string;
   votingClosesAt: string;
   checkinCount: number;
-  winner?: Actor; // closed rounds only
+  winner?: Actor; // closed rounds only; with a tie, the person who checked in first
+  /** Everyone tied for first, closed rounds only. `winner` is the first of these. */
+  winners?: Actor[];
 }
 export type ListRoundsResponse = RoundSummary[];
 

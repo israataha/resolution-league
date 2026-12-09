@@ -3,7 +3,7 @@ import { StyleSheet, View } from 'react-native';
 
 import type { LeagueDetail } from '@/api/contract';
 import { useLeague } from '@/api/hooks';
-import { useMe } from '@/api/session-context';
+import { useMe } from '@/auth/session';
 import { Icon } from '@/components/icons/Icon';
 import { Avatar, displayName } from '@/components/ui/Avatar';
 import { IconTile, leagueIconName } from '@/components/ui/LeagueIcon';

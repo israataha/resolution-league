@@ -25,7 +25,9 @@ export interface AuthDeps {
   spaces: PersonalSpaces;
 }
 
-type Env = { Variables: { did: string } };
+/** Hono environment for every authenticated route: `c.get('did')` is the signed-in person. */
+export type AppEnv = { Variables: { did: string } };
+type Env = AppEnv;
 
 const fail = (c: Context, status: 400 | 401, error: C.ApiError['error'], message: string) => c.json<C.ApiError>({ error, message }, status);
 const bearer = (c: Context) => {

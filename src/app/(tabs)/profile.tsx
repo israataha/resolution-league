@@ -3,7 +3,7 @@ import { Alert, Platform, StyleSheet, View } from 'react-native';
 
 import type { Award, ProfileResponse } from '@/api/contract';
 import { useProfile } from '@/api/hooks';
-import { useMe, useSession } from '@/api/session-context';
+import { useSession } from '@/auth/session';
 import { Icon } from '@/components/icons/Icon';
 import { Avatar, displayName } from '@/components/ui/Avatar';
 import { IconTile, leagueIconName } from '@/components/ui/LeagueIcon';
@@ -13,9 +13,8 @@ import { Body, Heading } from '@/components/ui/Text';
 import { ordinal } from '@/lib/format';
 
 export default function ProfileScreen() {
-  const me = useMe();
-  const profile = useProfile(me.data?.did);
-  const { signOut } = useSession();
+  const { actor, signOut } = useSession();
+  const profile = useProfile(actor?.did);
 
   const confirmSignOut = () => {
     if (Platform.OS === 'web') return void signOut();
@@ -25,8 +24,7 @@ export default function ProfileScreen() {
     ]);
   };
 
-  const error = me.error ?? profile.error;
-  if (error) return <Screen><ErrorState error={error} onRetry={() => (me.isError ? me.refetch() : profile.refetch())} /></Screen>;
+  if (profile.error) return <Screen><ErrorState error={profile.error} onRetry={profile.refetch} /></Screen>;
   if (!profile.data) return <Screen><LoadingState /></Screen>;
 
   const p = profile.data;
@@ -37,7 +35,11 @@ export default function ProfileScreen() {
         <Heading size={28} accessibilityRole="header">
           {displayName(p.actor)}
         </Heading>
-        <Body muted>@{p.actor.handle}</Body>
+        <Body muted>
+          @{p.actor.handle}
+          {p.actor.pronouns ? ` · ${p.actor.pronouns}` : ''}
+        </Body>
+        {p.actor.description ? <Body style={styles.bio}>{p.actor.description}</Body> : null}
       </View>
 
       <Heading accessibilityRole="header">Awards</Heading>
@@ -105,5 +107,6 @@ const styles = StyleSheet.create({
   awards: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
   award: { flexBasis: '47%', flexGrow: 1, padding: 14, alignItems: 'center', gap: 6 },
   center: { textAlign: 'center' },
+  bio: { textAlign: 'center', maxWidth: 320, marginTop: 4 },
   league: { padding: 12, flexDirection: 'row', alignItems: 'center', gap: 12 },
 });

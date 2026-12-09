@@ -28,24 +28,25 @@ export interface PersonalSpaces {
 export interface PdsSession {
   /** Fetch a path like `/xrpc/...` on the person's PDS as them. */
   fetch(path: string, init?: RequestInit): Promise<Response>;
-  /** The scope the person actually granted. */
-  scope: string;
 }
 
-const hasScope = (granted: string, wanted: string) => new Set(granted.split(/\s+/)).has(wanted);
+/** Errors that mean "this sign-in did not grant Space access" (older sign-ins, or a PDS that drops the scope). */
+const SCOPE_ERRORS = new Set(['ScopeMissingError', 'InsufficientScope']);
+const errorName = async (res: Response) => ((await res.json().catch(() => null)) as { error?: string } | null)?.error;
 
 export function createPersonalSpaces(restore: (did: string) => Promise<PdsSession>): PersonalSpaces {
   return {
     async ensure(did) {
       const pds = await restore(did);
-      // Someone who signed in before this scope existed (or whose PDS refused it) just keeps working.
-      if (!hasScope(pds.scope, PERSONAL_SPACE_SCOPE)) return;
 
       const space = SpaceRef.for(`at:space/${did}/${PERSONAL_SPACE_TYPE}/${PERSONAL_SPACE_KEY}`).toString();
       const found = await pds.fetch(`/xrpc/com.atproto.space.getSpace?space=${encodeURIComponent(space)}`);
       if (found.ok) return;
-      const missing = (await found.json().catch(() => null))?.error === 'SpaceNotFound';
-      if (!missing) throw new Error(`getSpace failed (${found.status})`);
+      // The PDS rewrites the scope it grants (it drops default actions), so we can't compare scope
+      // strings. Ask, and treat a scope refusal as "no Space access for this sign-in": skip quietly.
+      const why = await errorName(found);
+      if (why && SCOPE_ERRORS.has(why)) return;
+      if (why !== 'SpaceNotFound') throw new Error(`getSpace failed (${found.status})`);
 
       const created = await pds.fetch('/xrpc/com.atproto.space.createSpace', {
         method: 'POST',
@@ -57,8 +58,9 @@ export function createPersonalSpaces(restore: (did: string) => Promise<PdsSessio
         }),
       });
       if (created.ok) return;
+      const createErr = await errorName(created);
       // A second device signing in at the same moment can win the race.
-      if ((await created.json().catch(() => null))?.error === 'SpaceAlreadyExists') return;
+      if (createErr === 'SpaceAlreadyExists' || (createErr && SCOPE_ERRORS.has(createErr))) return;
       throw new Error(`createSpace failed (${created.status})`);
     },
   };
