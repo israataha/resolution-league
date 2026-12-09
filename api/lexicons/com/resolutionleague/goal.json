@@ -1,0 +1,27 @@
+{
+  "lexicon": 1,
+  "id": "com.resolutionleague.goal",
+  "defs": {
+    "main": {
+      "type": "record",
+      "description": "A goal. In a league Space when shared with the league; in the person's private Space when private. Changing a goal writes a new record that supersedes the old one.",
+      "key": "tid",
+      "record": {
+        "type": "object",
+        "required": ["period", "text", "private", "startsAt", "createdAt"],
+        "properties": {
+          "period": { "type": "string", "knownValues": ["weekly", "monthly", "quarterly", "annual"] },
+          "text": { "type": "string", "maxLength": 3000, "maxGraphemes": 300 },
+          "category": { "type": "string", "maxLength": 64 },
+          "private": { "type": "boolean" },
+          "league": { "type": "string", "maxLength": 512, "description": "Space ref (at:space/...) of the league. Unset for private goals." },
+          "startsAt": { "type": "string", "format": "datetime" },
+          "endsAt": { "type": "string", "format": "datetime", "description": "Unset while current." },
+          "supersedes": { "type": "string", "format": "at-uri", "description": "The goal this one replaced (same period)." },
+          "parent": { "type": "string", "format": "at-uri", "description": "The goal one level up: weekly, monthly, quarterly, annual." },
+          "createdAt": { "type": "string", "format": "datetime" }
+        }
+      }
+    }
+  }
+}

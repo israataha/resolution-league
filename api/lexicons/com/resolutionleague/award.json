@@ -1,0 +1,23 @@
+{
+  "lexicon": 1,
+  "id": "com.resolutionleague.award",
+  "defs": {
+    "main": {
+      "type": "record",
+      "description": "An award given by a league admin. Lives in the league Space, and is copied to the winner's private Space for their profile.",
+      "key": "tid",
+      "record": {
+        "type": "object",
+        "required": ["title", "subject", "league", "awardedAt"],
+        "properties": {
+          "title": { "type": "string", "maxLength": 400, "maxGraphemes": 40 },
+          "description": { "type": "string", "maxLength": 3000, "maxGraphemes": 300 },
+          "subject": { "type": "string", "format": "did" },
+          "league": { "type": "string", "maxLength": 512, "description": "Space ref (at:space/...) of the league." },
+          "leagueName": { "type": "string", "maxLength": 800, "maxGraphemes": 80, "description": "The league's name when the award was given, so a copy in a private Space reads on its own." },
+          "awardedAt": { "type": "string", "format": "datetime" }
+        }
+      }
+    }
+  }
+}
