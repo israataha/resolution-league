@@ -41,6 +41,34 @@ the sample leagues always look like the mockups:
 
 Invite codes to try: `runclub-sam` (you are already in it), `sunrise-sam` (join it).
 
+## Real sign-in (build step 1)
+
+Sign-in and sessions are real; every other route is still the mock until its handler is replaced.
+
+```sh
+npm run dev:node        # real API on http://127.0.0.1:8787 (set APP_ORIGIN to use another port)
+npm test                # smoke test + sign-in flow test (fake atproto client)
+npm run keygen          # prints a signing key (JWK) for the confidential OAuth client
+```
+
+- `src/auth/atproto.ts`: atproto OAuth client (`@atproto/oauth-client-node`, DPoP, PAR). Locally it is a public loopback client; with `ATPROTO_SIGNING_JWK` set it is a confidential client (`private_key_jwt`) and publishes its public key at `/oauth/jwks.json`.
+- `src/auth/routes.ts`: `POST /auth/login`, `GET /auth/callback`, `POST /auth/logout`, `GET /me`, `/oauth-client-metadata.json`, plus the `requireSession` middleware. In `dev:node` every route except sign-in, invite previews and health needs a **real** session token; the mock handlers then answer with the sample user's data. (`npm run dev` still runs the old any-token mock.)
+- Sessions: the app gets an opaque token (30 days) after the OAuth callback. The person's PDS session is stored separately for 100 days and shared by their devices, so logging out of one device does not sign out the others.
+- `redirectUri` must be `resolutionleague://...`. `exp://` and `http://localhost` are accepted only when the API itself runs on `http://127.0.0.1`.
+- Scope is `atproto` plus the personal-Space scope (`PERSONAL_SPACE_SCOPE` in `src/auth/spaces.ts`). Add `repo:` and league-Space scopes in `src/auth/atproto.ts` as features land; people then sign in again.
+- **Private Space on first sign-in** (`src/auth/spaces.ts`), built from the published lexicons (`com.atproto.space.getSpace` / `createSpace`, `com.atproto.personalspace.policy`): space type `com.resolutionleague.personal`, key `self`, at `at:space/<did>/com.resolutionleague.personal/self`. It looks the Space up first and only creates it if the PDS says `SpaceNotFound`. If the person's PDS doesn't grant the scope it is skipped, and it never blocks sign-in (errors are logged).
+  - Verified: the code against a fake PDS (`npm run test:auth`), and that bsky.social accepts the scope in a sign-in request.
+  - **Not verified:** that a real PDS implements `createSpace` and grants the scope. Try it with a test account and watch the server log for `personal space setup failed`.
+
+### Deploying (not done yet)
+
+`wrangler.container.jsonc` follows Tabhoard: a Worker routes to the Node app in a Cloudflare Container, and sessions live in a SQLite-backed Durable Object (`cloudflare/worker.ts`). `npm run dev` / `npm run deploy` still use the plain-Worker mock in `wrangler.jsonc`.
+
+1. Set `APP_ORIGIN` in `wrangler.container.jsonc` to the final https origin. It is the OAuth client's identity, so changing it signs everyone out.
+2. `npm run keygen | npx wrangler secret put ATPROTO_SIGNING_JWK -c wrangler.container.jsonc` (never paste the key anywhere else).
+3. Docker running, and a Cloudflare account with Containers enabled. `npx wrangler deploy --dry-run -c wrangler.container.jsonc` already builds cleanly.
+4. `npm run deploy:container`, then check `/health`, `/oauth-client-metadata.json` and `/oauth/jwks.json` on the final origin, and sign in with a test account.
+
 ## Endpoints
 
 All bodies are JSON unless noted. Types are in `src/contract.ts`.

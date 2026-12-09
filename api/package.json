@@ -5,18 +5,29 @@
   "scripts": {
     "dev": "wrangler dev",
     "deploy": "wrangler deploy",
-    "typecheck": "tsc -p .",
-    "smoke": "tsx scripts/smoke.ts"
+    "typecheck": "tsc -p . && tsc -p cloudflare",
+    "smoke": "tsx scripts/smoke.ts",
+    "dev:node": "APP_ORIGIN=${APP_ORIGIN:-http://127.0.0.1:8787} tsx src/server.ts",
+    "keygen": "tsx scripts/generate-key.ts",
+    "test:auth": "tsx scripts/auth-test.ts",
+    "test": "npm run smoke && npm run test:auth",
+    "deploy:container": "wrangler deploy -c wrangler.container.jsonc"
   },
   "keywords": [],
   "author": "",
   "license": "ISC",
   "dependencies": {
-    "hono": "^4.13.24"
+    "@atproto-labs/fetch-node": "^0.6.0",
+    "@atproto/jwk-jose": "^0.2.5",
+    "@atproto/oauth-client-node": "^0.5.25",
+    "@atproto/syntax": "^0.8.0",
+    "@hono/node-server": "^2.1.11",
+    "hono": "^4.13.24",
+    "tsx": "^4.23.15"
   },
   "devDependencies": {
     "@cloudflare/workers-types": "^5.20261208.1",
-    "tsx": "^4.23.15",
+    "@types/node": "^26.6.11",
     "typescript": "^7.0.2",
     "wrangler": "^4.172.1"
   },
