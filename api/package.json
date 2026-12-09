@@ -11,7 +11,8 @@
     "keygen": "tsx scripts/generate-key.ts",
     "test:auth": "tsx scripts/auth-test.ts",
     "test:rounds": "tsx scripts/rounds-test.ts",
-    "test": "npm run smoke && npm run test:auth && npm run test:rounds",
+    "test:db": "tsx scripts/db-test.ts",
+    "test": "npm run smoke && npm run test:auth && npm run test:rounds && npm run test:db",
     "dev:real": "wrangler dev --var AUTH_MODE:atproto"
   },
   "keywords": [],
