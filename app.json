@@ -12,6 +12,7 @@
       "bundleIdentifier": "com.resolutionleague.app"
     },
     "android": {
+      "package": "com.resolutionleague.app",
       "adaptiveIcon": {
         "backgroundColor": "#FF6F61",
         "foregroundImage": "./assets/images/android-icon-foreground.png",
