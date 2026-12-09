@@ -1,30 +1,29 @@
-import { StyleSheet } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 
-import { Text, View } from '@/components/Themed';
+import { useSession } from '@/auth/session';
+import { brand, fonts } from '@/theme/brand';
 
 export default function ProfileScreen() {
+  const { actor, signOut } = useSession();
   return (
-    <View style={styles.container}>
-      <Text style={styles.title}>Profile</Text>
-      <Text style={styles.subtitle}>Your account and settings</Text>
+    <View style={styles.page}>
+      <Text style={styles.name}>{actor?.displayName ?? actor?.handle}</Text>
+      <Text style={styles.handle}>@{actor?.handle}</Text>
+      <Text style={styles.did} selectable>
+        {actor?.did}
+      </Text>
+      <Pressable onPress={signOut} accessibilityRole="button" style={styles.button}>
+        <Text style={styles.buttonText}>Sign out</Text>
+      </Pressable>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-    padding: 24,
-  },
-  title: {
-    fontSize: 28,
-    fontWeight: 'bold',
-  },
-  subtitle: {
-    marginTop: 8,
-    fontSize: 16,
-    opacity: 0.7,
-  },
+  page: { flex: 1, backgroundColor: brand.cream, padding: 24, alignItems: 'center', justifyContent: 'center', gap: 6 },
+  name: { fontFamily: fonts.heading, fontSize: 28, color: brand.ink },
+  handle: { fontFamily: fonts.bodyMedium, fontSize: 16, color: brand.ink },
+  did: { fontFamily: fonts.body, fontSize: 12, color: brand.ink, opacity: 0.55 },
+  button: { marginTop: 24, borderRadius: 12, borderWidth: 1, borderColor: brand.deepCoral, paddingVertical: 12, paddingHorizontal: 28 },
+  buttonText: { fontFamily: fonts.bodyBold, fontSize: 15, color: brand.deepCoral },
 });

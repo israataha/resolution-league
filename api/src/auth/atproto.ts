@@ -91,8 +91,7 @@ export function createAtproto(
     },
     async restore(did) {
       const session = await oauth.restore(did);
-      const info = await session.getTokenInfo();
-      return { scope: info.scope, fetch: (path, init) => session.fetchHandler(path, init) };
+      return { fetch: (path, init) => session.fetchHandler(path, init) };
     },
     async actor(did) {
       try {
