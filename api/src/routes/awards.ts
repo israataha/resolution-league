@@ -25,20 +25,38 @@ export function awardsRoutes(deps: AppDeps) {
     const record = S.awardToRecord(req, { space: l.uri, leagueName: l.name }, new Date(deps.now()));
     const primary = { space: l.uri, repo: did, collection: S.COLLECTIONS.award, rkey: id };
     const copy = { space: personalSpace(req.subjectDid), repo: req.subjectDid, collection: S.COLLECTIONS.award, rkey: id };
-    const stored = await S.createRecord(pds, { ...primary, record });
-    let copied = false;
+    let uri = S.recordUri(primary.space, primary.repo, primary.collection, id);
+    let primaryAttempted = false;
+    let copyAttempted = false;
     try {
+      primaryAttempted = true;
+      const stored = await S.createRecord(pds, { ...primary, record });
+      uri = stored.uri;
+      copyAttempted = true;
       await S.createRecord(recipient, { ...copy, record });
-      copied = true;
-      await D.putAward(deps.db, { id, uri: stored.uri, leagueId: l.id, subjectDid: req.subjectDid,
+      await D.putAward(deps.db, { id, uri, leagueId: l.id, subjectDid: req.subjectDid,
         title: req.title, description: req.description, awardedAt: iso(deps) });
     } catch (err) {
-      // Space writes and D1 cannot share a transaction; undo writes if a later step fails.
-      await S.deleteRecord(pds, primary).catch(e => console.error('award rollback failed', e));
-      if (copied) await S.deleteRecord(recipient, copy).catch(e => console.error('award copy rollback failed', e));
+      // A positive already-exists response is different from an ambiguous lost
+      // response: never delete a record that this request did not create.
+      if (err instanceof S.RecordAlreadyExistsError) {
+        if (copyAttempted) copyAttempted = false;
+        else primaryAttempted = false;
+      }
+      let indexed: C.Award | null | undefined;
+      try { indexed = await D.getAward(deps.db, id); }
+      catch (e) { console.error('award compensation could not verify index', e); }
+      // The D1 insert may have committed before its response was lost. Recover
+      // that successful award and preserve both Space records.
+      if (indexed?.uri === uri) return c.json<C.CreateAwardResponse>(indexed, 201);
+      // Unknown D1 state must never trigger destructive compensation.
+      if (indexed === null) {
+        if (primaryAttempted) await S.deleteRecord(pds, primary).catch(e => console.error('award rollback failed', e));
+        if (copyAttempted) await S.deleteRecord(recipient, copy).catch(e => console.error('award copy rollback failed', e));
+      }
       throw err;
     }
-    return c.json<C.CreateAwardResponse>({ id, uri: stored.uri, title: req.title,
+    return c.json<C.CreateAwardResponse>({ id, uri, title: req.title,
       ...(req.description ? { description: req.description } : {}), subject,
       league: D.toLeagueRef(l), awardedAt: record.awardedAt }, 201);
   });

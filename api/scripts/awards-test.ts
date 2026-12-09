@@ -12,11 +12,14 @@ import { fakePds } from '../src/testing/pds';
 
 const pds = fakePds();
 let refuseRecipientCopy = false;
+let loseAwardResponse: 'none' | 'league' | 'copy' = 'none';
 const t = createTestApp({ atproto: { restore: async did => {
   const session = await pds.restore(did);
   return { async fetch(path, init) {
     if (refuseRecipientCopy && did === 'did:plc:bob' && path.includes('createRecord')) return Response.json({ error: 'NotAuthorized' }, { status: 403 });
-    return session.fetch(path, init);
+    const response = await session.fetch(path, init);
+    if (path.includes('createRecord') && ((loseAwardResponse === 'league' && did === 'did:plc:alice') || (loseAwardResponse === 'copy' && did === 'did:plc:bob'))) throw new Error('injected lost PDS write response');
+    return response;
   } };
 } }, spaceReader: pds.spaceReader });
 const app = new Hono<AppEnv>();
@@ -71,3 +74,63 @@ t.clock.now = Date.parse('2027-02-04T00:00:00Z');
 const finished = await (await request('/profiles/did:plc:bob', 1)).json() as C.ProfileResponse;
 assert.ok(finished.leagues.every((l: any) => l.status === 'finished' && l.finalRank === 1));
 console.log('award authorization, private copy, failure rollback and profile privacy OK');
+
+
+// A committed insert with a lost response must not delete either Space record.
+refuseRecipientCopy = false;
+const originalDb = t.deps.db;
+let dbFailure: 'none' | 'before' | 'after' | 'unknown' = 'none';
+let dbUnavailable = false;
+function injectStatement(statement: D.DbStatement, sql: string): D.DbStatement {
+  return {
+    bind: (...values) => injectStatement(statement.bind(...values), sql),
+    all: async <T>() => statement.all<T>(),
+    first: async <T>() => {
+      if (dbUnavailable && sql.includes('awards_index')) throw new Error('injected unavailable index verification');
+      return statement.first<T>();
+    },
+    run: async () => {
+      if (sql.startsWith('INSERT INTO awards_index') && dbFailure === 'before') throw new Error('injected rejected award insert');
+      const result = await statement.run();
+      if (sql.startsWith('INSERT INTO awards_index') && (dbFailure === 'after' || dbFailure === 'unknown')) {
+        dbUnavailable = dbFailure === 'unknown';
+        throw new Error('injected lost award insert response');
+      }
+      return result;
+    },
+  };
+}
+t.deps.db = { prepare: sql => injectStatement(originalDb.prepare(sql), sql), batch: statements => originalDb.batch(statements) };
+const originalConsoleError = console.error;
+console.error = () => {}; // Expected errors below are asserted and never reach a live PDS.
+try {
+  const baseline = pds.records.size;
+  for (const lost of ['league', 'copy'] as const) {
+    loseAwardResponse = lost;
+    const before = pds.calls.length;
+    assert.equal((await request('/leagues/league/awards', 0, award)).status, 500);
+    assert.equal(pds.records.size, baseline, `${lost}: lost PDS write response leaves no orphan award`);
+    assert.equal(pds.calls.slice(before).filter(c => c.method.endsWith('deleteRecord')).length, lost === 'league' ? 1 : 2);
+  }
+  loseAwardResponse = 'none';
+  dbFailure = 'before';
+  assert.equal((await request('/leagues/league/awards', 0, award)).status, 500);
+  assert.equal(pds.records.size, baseline, 'confirmed uncommitted insert compensates both Space records');
+
+  dbFailure = 'after';
+  const beforeCommitLost = pds.calls.length;
+  const recovered = await request('/leagues/league/awards', 0, award);
+  assert.equal(recovered.status, 201, 'committed insert lost response recovers success');
+  const recoveredAward = await recovered.json() as C.Award;
+  assert.ok(await D.getAward(originalDb, recoveredAward.id));
+  assert.equal(pds.records.size, baseline + 2, 'committed award retains league and private records');
+  assert.equal(pds.calls.slice(beforeCommitLost).filter(c => c.method.endsWith('deleteRecord')).length, 0);
+
+  dbFailure = 'unknown';
+  const beforeUnknown = pds.calls.length;
+  assert.equal((await request('/leagues/league/awards', 0, award)).status, 500);
+  assert.equal(pds.records.size, baseline + 4, 'unavailable verification never destroys potentially committed records');
+  assert.equal(pds.calls.slice(beforeUnknown).filter(c => c.method.endsWith('deleteRecord')).length, 0);
+  assert.equal((await D.listAwardsFor(originalDb, dids[1])).length, 4, 'underlying committed index remains valid');
+} finally { console.error = originalConsoleError; }
+console.log('award lost-response recovery OK: PDS failures compensated, committed/unknown D1 state preserved');

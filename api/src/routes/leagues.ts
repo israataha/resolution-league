@@ -3,6 +3,7 @@ import type * as C from '../contract';
 import * as D from '../db';
 import * as R from '../rounds';
 import * as S from '../records';
+import { withMutationLock } from '../db/mutations';
 import { action, actor, cachedActors, admin, choice, fail, iso, league, memberLeague, object, optionalText, roundNumber, routeApp, text } from './common';
 
 export const themes: C.Theme[] = [
@@ -18,18 +19,39 @@ async function validInvite(deps: AppDeps, code: string) {
   return found.invite;
 }
 async function join(deps: AppDeps, l: D.LeagueRow, did: string, invite?: D.InviteRow): Promise<C.JoinResponse> {
-  if (await D.getMember(deps.db, l.id, did)) fail(409, 'conflict', 'Already a member of this league.');
-  if (Date.parse(l.ends_at) <= deps.now()) fail(409, 'round_closed', 'This league has finished.');
-  const authority = await deps.atproto.restore(l.admin_did);
-  const pds = await deps.atproto.restore(did);
-  await actor(deps, did);
-  await S.addMember(authority, l.uri, did);
-  const membershipUri = S.recordUri(l.uri, did, S.COLLECTIONS.membership, S.SELF_RKEY);
-  // A retry after an index failure replaces the same membership record.
-  await S.putRecord(pds, { space: l.uri, repo: did, collection: S.COLLECTIONS.membership, rkey: S.SELF_RKEY,
-    record: S.membershipToRecord({ role: 'member', invitedBy: invite?.created_by }, new Date(deps.now())) });
-  await D.joinLeague(deps.db, { leagueId: l.id, did, membershipUri, inviteCode: invite?.code, now: iso(deps) });
-  return { leagueId: l.id, membershipUri };
+  return withMutationLock(deps.db, JSON.stringify(['join', l.id, did]), deps.now(), async () => {
+    if (await D.getMember(deps.db, l.id, did)) fail(409, 'conflict', 'Already a member of this league.');
+    if (Date.parse(l.ends_at) <= deps.now()) fail(409, 'round_closed', 'This league has finished.');
+    const authority = await deps.atproto.restore(l.admin_did);
+    const pds = await deps.atproto.restore(did);
+    await actor(deps, did);
+    const target = { space: l.uri, repo: did, collection: S.COLLECTIONS.membership, rkey: S.SELF_RKEY };
+    const membershipUri = S.recordUri(l.uri, did, S.COLLECTIONS.membership, S.SELF_RKEY);
+    let grantAttempted = false;
+    let recordAttempted = false;
+    try {
+      // A lost response can still mean the PDS applied the grant, so compensate
+      // after any attempted grant if the authoritative member row is absent.
+      grantAttempted = true;
+      await S.addMember(authority, l.uri, did);
+      recordAttempted = true;
+      await S.putRecord(pds, { ...target, record: S.membershipToRecord({ role: 'member', invitedBy: invite?.created_by }, new Date(deps.now())) });
+      await D.joinLeague(deps.db, { leagueId: l.id, did, membershipUri, inviteCode: invite?.code, now: iso(deps) });
+      return { leagueId: l.id, membershipUri };
+    } catch (error) {
+      // The member row may have committed even if its response was lost. Never
+      // revoke an indexed member, and never guess when the database is unavailable.
+      let member: D.MemberRow | null | undefined;
+      try { member = await D.getMember(deps.db, l.id, did); }
+      catch (e) { console.error('join compensation could not verify membership', e); }
+      if (grantAttempted && member === null) {
+        // Delete our record while write access still exists, then revoke access.
+        if (recordAttempted) await S.deleteRecord(pds, target).catch(e => console.error('membership record compensation failed', e));
+        await S.removeMember(authority, l.uri, did).catch(e => console.error('member grant compensation failed', e));
+      }
+      throw error;
+    }
+  });
 }
 export function leaguesRoutes(deps: AppDeps) {
   const app = routeApp();
@@ -61,13 +83,23 @@ export function leaguesRoutes(deps: AppDeps) {
     const pds = await deps.atproto.restore(did);
     await actor(deps, did);
     const created = await S.createLeagueSpace(pds, did);
-    await S.addMember(pds, created.space, did);
-    await S.applyWrites(pds, { space: created.space, repo: did, writes: [
-      { op: 'create', collection: S.COLLECTIONS.league, rkey: S.SELF_RKEY, value: S.leagueToRecord(request, new Date(deps.now())) },
-      { op: 'create', collection: S.COLLECTIONS.membership, rkey: S.SELF_RKEY, value: S.membershipToRecord({ role: 'admin' }, new Date(deps.now())) },
-    ] });
-    await D.insertLeague(deps.db, { id: created.id, uri: created.space, ...request, theme, adminDid: did,
-      membershipUri: S.recordUri(created.space, did, S.COLLECTIONS.membership, S.SELF_RKEY), createdAt: iso(deps) });
+    try {
+      await S.addMember(pds, created.space, did);
+      await S.applyWrites(pds, { space: created.space, repo: did, writes: [
+        { op: 'create', collection: S.COLLECTIONS.league, rkey: S.SELF_RKEY, value: S.leagueToRecord(request, new Date(deps.now())) },
+        { op: 'create', collection: S.COLLECTIONS.membership, rkey: S.SELF_RKEY, value: S.membershipToRecord({ role: 'admin' }, new Date(deps.now())) },
+      ] });
+      await D.insertLeague(deps.db, { id: created.id, uri: created.space, ...request, theme, adminDid: did,
+        membershipUri: S.recordUri(created.space, did, S.COLLECTIONS.membership, S.SELF_RKEY), createdAt: iso(deps) });
+    } catch (error) {
+      let indexed: D.LeagueRow | null | undefined;
+      try { indexed = await D.getLeague(deps.db, created.id); }
+      catch (e) { console.error('league compensation could not verify index', e); }
+      if (indexed === null) await S.deleteSpace(pds, created.space).catch(e => console.error('league Space compensation failed', e));
+      throw error;
+    }
+    // Once indexed, this is a valid league. An invite failure must not delete
+    // its Space or authoritative league/member rows; the member can retry invites.
     const invite = await D.createInvite(deps.db, { leagueId: created.id, createdBy: did, now: iso(deps) });
     return c.json<C.CreateLeagueResponse>({ id: created.id, inviteUrl: inviteUrl(invite.code) }, 201);
   });

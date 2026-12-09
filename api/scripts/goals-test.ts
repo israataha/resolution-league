@@ -59,6 +59,77 @@ assert.equal(view.body.goals[0].checkedIn, true);
 const bobGoal = await json('/me/goals', bob.headers, { period: 'weekly', text: 'Read', private: false, leagueId });
 t.clock.now = Date.parse('2027-01-11T00:00:00.000Z');
 assert.equal((await json(`/leagues/${leagueId}/rounds/1/checkin`, bob.headers, { goalId: bobGoal.body.id, mood: 'mixed', text: 'Too late' })).status, 409);
+// Hold a PDS write open and send an overlapping replacement through the actual router.
+const originalRestore = t.deps.atproto.restore;
+let entered!: () => void, release!: () => void;
+const started = new Promise<void>(r => { entered = r; });
+const held = new Promise<void>(r => { release = r; });
+let block = true;
+t.deps.atproto.restore = async did => {
+  const connection = await originalRestore(did);
+  return { fetch: async (path, init) => {
+    if (did === 'did:plc:bob' && path.endsWith('.applyWrites') && block) { block = false; entered(); await held; }
+    return connection.fetch(path, init);
+  } };
+};
+const replacement = json('/me/goals', bob.headers, { period: 'weekly', text: 'Winner', private: false, leagueId });
+await started;
+const overlap = await json('/me/goals', bob.headers, { period: 'weekly', text: 'Overlap', private: false, leagueId });
+assert.equal(overlap.status, 409, 'overlapping PDS/D1 goal writes cannot both proceed');
+release();
+const winner = await replacement;
+assert.equal(winner.status, 201);
+assert.equal(winner.body.supersedes, bobGoal.body.id);
+assert.ok(S.parseGoal(pds.records.get(bobGoal.body.uri)!.value)?.endsAt);
+assert.equal((await D.getCurrentGoal(t.deps.db, 'did:plc:bob', leagueId, 'weekly'))?.id, winner.body.id);
+t.deps.atproto.restore = originalRestore;
+// A database operation may commit before its acknowledgement is lost.
+const baseDb = t.deps.db;
+let loseBatch = true;
+t.deps.db = { prepare: sql => baseDb.prepare(sql), batch: async statements => {
+  const result = await baseDb.batch(statements);
+  if (loseBatch) { loseBatch = false; throw new Error('simulated lost batch acknowledgement'); }
+  return result;
+} };
+const recoveredGoal = await json('/me/goals', alice.headers, { period: 'monthly', text: 'Persist despite lost acknowledgement', private: true });
+assert.equal(recoveredGoal.status, 201);
+assert.ok(pds.records.has(recoveredGoal.body.uri), 'committed goal must retain its PDS record');
+assert.equal((await D.getGoal(baseDb, recoveredGoal.body.id))?.isCurrent, true);
+t.deps.db = { batch: statements => baseDb.batch(statements), prepare: sql => {
+  let statement = baseDb.prepare(sql);
+  if (!sql.includes('INSERT INTO checkins_index')) return statement;
+  const wrapped: D.DbStatement = {
+    bind: (...values) => { statement = statement.bind(...values); return wrapped; },
+    all: () => statement.all(), first: () => statement.first(),
+    run: async () => { await statement.run(); throw new Error('simulated lost check-in acknowledgement'); },
+  };
+  return wrapped;
+} };
+const recoveredCheckin = await json('/me/checkins', alice.headers, { period: 'monthly', goalId: recoveredGoal.body.id, text: 'Record stays consistent' });
+assert.equal(recoveredCheckin.status, 201);
+assert.ok(pds.records.has(recoveredCheckin.body.uri), 'committed check-in must retain its PDS record');
+t.deps.db = baseDb;
+// A lost PDS acknowledgement must not leave orphaned goal/check-in records.
+const recordsBefore = pds.records.size;
+let failMethod = '.applyWrites';
+t.deps.atproto.restore = async did => {
+  const connection = await originalRestore(did);
+  return { fetch: async (path, init) => {
+    const response = await connection.fetch(path, init);
+    if (path.endsWith(failMethod)) { failMethod = 'never'; throw new Error('simulated lost PDS acknowledgement'); }
+    return response;
+  } };
+};
+const lostGoal = await json('/me/goals', alice.headers, { period: 'monthly', text: 'Lost PDS response', private: true });
+assert.equal(lostGoal.status, 500);
+assert.equal(pds.records.size, recordsBefore, 'failed PDS goal response is compensated');
+assert.equal(S.parseGoal(pds.records.get(recoveredGoal.body.uri)!.value)?.endsAt, undefined);
+assert.equal((await D.getCurrentGoal(baseDb, 'did:plc:alice', undefined, 'monthly'))?.id, recoveredGoal.body.id);
+failMethod = '.createRecord';
+const lostCheckin = await json('/me/checkins', alice.headers, { period: 'monthly', goalId: recoveredGoal.body.id, text: 'Lost PDS check-in response' });
+assert.equal(lostCheckin.status, 500);
+assert.equal(pds.records.size, recordsBefore, 'failed PDS check-in response is compensated');
+t.deps.atproto.restore = originalRestore;
 // No sample-user state may leak through the real app.
 assert.deepEqual((await json('/leagues', outsider.headers)).body, []);
 assert.equal((await json('/mock-images/anything', outsider.headers)).status, 404);
