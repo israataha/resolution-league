@@ -329,3 +329,13 @@ const readingDefault = await json<C.CreateLeagueResponse>(await call('POST','/le
 assert.equal((await json<C.LeagueDetail>(await call('GET','/leagues/'+readingDefault.id))).sharedGoal,'Read 12 books this year');
 assert.equal((await call('PATCH', renamePath, alice, { sharedGoal: 'Unexpected' })).status, 400);
 console.log('themed shared targets: creation, admin edits, member and invite readback, canonical record, annual default OK');
+
+
+for (const themeId of ['cooking', 'outdoors', 'art', 'language', 'connection']) {
+  const created = await call('POST', '/leagues', alice, { ...request, mode: 'theme', themeId });
+  assert.equal(created.status, 201);
+  const { id } = await json<C.CreateLeagueResponse>(created);
+  const detail = await json<C.LeagueDetail>(await call('GET', `/leagues/${id}`, alice));
+  assert.equal(detail.theme?.id, themeId);
+  assert.ok(detail.sharedGoal?.length);
+}

@@ -121,7 +121,7 @@ const fin = prof.json.leagues.find((l: any) => l.status === 'finished');
 expect('GET /profiles/:did', prof.json.awards.length === 1 && fin?.finalRank, prof.json);
 
 const th = await call('GET', '/themes');
-expect('GET /themes', th.json.length === 3);
+expect('GET /themes includes the original and new ideas', ['reading', 'fitness', 'writing', 'cooking', 'outdoors', 'art', 'language', 'connection'].every(id => th.json.some((theme: { id: string }) => theme.id === id)));
 const createLeague = {
   name: 'Reading together', description: 'A chapter a week.', duration: 'month',
   startsAt: new Date().toISOString(), mode: 'theme', themeId: 'reading', icon: 'reading', visibility: 'inviteOnly',

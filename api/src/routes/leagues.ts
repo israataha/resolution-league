@@ -8,14 +8,9 @@ import * as S from '../records';
 import { withMutationLock } from '../db/mutations';
 import { action, actor, cachedActors, admin, choice, fail, iso, league, memberLeague, object, recordText, roundNumber, routeApp, text } from './common';
 
-import { readingGoalsByDuration } from '../theme-goals';
+import { themes } from '../theme-goals';
 
-export const themes: C.Theme[] = [
-  { id: 'reading', name: 'Reading', category: 'reading', sharedGoal: 'Read 4 books this quarter',
-    sharedGoals: readingGoalsByDuration },
-  { id: 'fitness', name: 'Fitness', category: 'fitness', sharedGoal: 'Move for 30 minutes every day' },
-  { id: 'writing', name: 'Writing', category: 'writing', sharedGoal: 'Write 500 words a day' },
-];
+export { themes };
 const inviteUrl = (code: string) => `https://resolutionleague.com/i/${encodeURIComponent(code)}`;
 async function validInvite(deps: AppDeps, code: string) {
   const found = await D.getInvite(deps.db, code, iso(deps));
