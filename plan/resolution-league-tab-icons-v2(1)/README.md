@@ -1,0 +1,1 @@
+Six transparent SVG icons. No background tiles. Goals uses three concentric circles in both states. 34 × 34 viewBox; render at 24–28 dp. Profile retains its circular badge as part of the icon.

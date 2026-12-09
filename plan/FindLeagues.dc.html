@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Find a league</title>
+<script src="./_runtime/react.js"></script>
+<script src="./_runtime/react-dom.js"></script>
+<script src="./_runtime/support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,700&amp;family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,600;9..40,700&amp;display=swap">
+<style>
+body{margin:0}
+a{color:#B93E35;text-decoration:none}a:hover{color:#8F2F28}
+.ic{mix-blend-mode:multiply;display:block;object-fit:contain}
+.h{font-family:Fraunces,Georgia,serif;font-weight:700;letter-spacing:-0.01em;margin:0}
+.card{background:#fff;border:1.5px solid #E9E3DA;border-radius:20px;box-shadow:0 3px 0 #E9E3DA;color:#2B2633}
+a.card:hover{color:#2B2633;border-color:#FFB39E}
+.btn{display:flex;align-items:center;justify-content:center;gap:8px;min-height:52px;border-radius:16px;background:#B93E35;color:#fff;font:700 16px 'DM Sans',sans-serif;border:0;box-shadow:0 3px 0 #8F2F28}
+.btn:hover{background:#A3362E;color:#fff}
+.btn2{display:flex;align-items:center;justify-content:center;gap:8px;min-height:48px;border-radius:16px;background:#FFF9F3;color:#2B2633;font:700 15px 'DM Sans',sans-serif;border:1.5px solid #E9E3DA}
+.btn2:hover{color:#2B2633;border-color:#FFB39E}
+.pill{display:inline-flex;align-items:center;gap:5px;padding:4px 10px;border-radius:999px;font-size:12px;font-weight:700;background:#FFEDE4;color:#B93E35}
+.pill.n{background:#F3EEE6;color:#4A4452}.pill.ok{background:#CBEED7;color:#1F5A36}
+.av{border-radius:50%;flex:none;display:flex;align-items:center;justify-content:center;font-weight:700;color:#2B2633;border:2px solid #fff}
+.lbl{font-size:12px;font-weight:700;letter-spacing:.07em;text-transform:uppercase;color:#6B6470}
+.mut{color:#6B6470}
+.tab{display:flex;flex-direction:column;align-items:center;gap:3px;min-width:76px;min-height:48px;font-size:12px;font-weight:700;color:#6B6470}
+.tab .ic{width:30px;height:30px;filter:grayscale(1);opacity:.55}
+.tab[aria-current] {color:#B93E35}.tab[aria-current] .ic{filter:none;opacity:1}
+</style>
+</helmet>
+<div style="width: 390px; height: 844px; box-sizing: border-box; background: #FFF9F3; color: #2B2633; font-family: 'DM Sans', system-ui, sans-serif; display: flex; flex-direction: column; overflow: hidden; position: relative">
+
+  <header style="padding: 54px 20px 10px; display: flex; align-items: center; gap: 6px">
+    <a href="Main.dc.html" aria-label="Back" style="width: 44px; height: 44px; margin-left: -12px; display: flex; align-items: center; justify-content: center; color: #2B2633"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"></path></svg></a>
+    <div style="display: flex; flex-direction: column; gap: 1px"><h1 class="h" style="font-size: 27px">Find a league</h1></div>
+  </header>
+  <main style="flex: 1; padding: 4px 20px 24px; display: flex; flex-direction: column; gap: 12px; overflow: hidden">
+    <label style="display: flex; align-items: center; gap: 10px; min-height: 50px; padding: 0 16px; border-radius: 16px; background: #fff; border: 1.5px solid #E9E3DA; color: #6B6470">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><path d="M20 20l-4-4"></path></svg>
+      <span style="position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0)">Search open leagues</span>
+      <input type="search" placeholder="Reading, running, writing…" style="flex: 1; border: 0; outline: none; font: 500 15px 'DM Sans', sans-serif; background: transparent; color: #2B2633">
+    </label>
+    <div role="group" style="display: flex; gap: 4px; padding: 4px; border-radius: 16px; background: #F3EEE6"><button type="button" aria-pressed="true" style="flex: 1; min-height: 44px; border-radius: 12px; font: 700 14px 'DM Sans', sans-serif; color: #B93E35; background: #fff; border: 1.5px solid #FF6F61">All</button><button type="button" aria-pressed="false" style="flex: 1; min-height: 44px; border-radius: 12px; font: 700 14px 'DM Sans', sans-serif; color: #4A4452; background: transparent; border: 1.5px solid transparent">Month</button><button type="button" aria-pressed="false" style="flex: 1; min-height: 44px; border-radius: 12px; font: 700 14px 'DM Sans', sans-serif; color: #4A4452; background: transparent; border: 1.5px solid transparent">Quarter</button><button type="button" aria-pressed="false" style="flex: 1; min-height: 44px; border-radius: 12px; font: 700 14px 'DM Sans', sans-serif; color: #4A4452; background: transparent; border: 1.5px solid transparent">Year</button></div>
+    <span class="lbl" style="margin-top: 4px">Open to anyone</span>
+    <div class="card" style="padding: 12px 14px; display: flex; gap: 12px; align-items: center">
+      <span style="width: 52px; height: 52px; border-radius: 16px; background: #FFF1E8; flex: none; display: flex; align-items: center; justify-content: center"><img class="ic" src="./assets/4a690af48095ec64db273170f12c6483.png" alt="" style="width: 37px; height: 37px"></span>
+      <div style="flex: 1; display: flex; flex-direction: column; gap: 3px"><span class="h" style="font-size: 17px">Reading League: Winter</span><span class="mut" style="font-size: 13px; font-weight: 500">Quarter · Reading theme · Jan 5</span><span style="display: flex; align-items: center; gap: 6px"><span style="display: flex; align-items: center"><span style="margin-left: 0px; display: flex"><span class="av" role="img" aria-label="Priya" style="width: 22px; height: 22px; background: #FFB39E; font-size: 11px">P</span></span><span style="margin-left: -8px; display: flex"><span class="av" role="img" aria-label="Sam" style="width: 22px; height: 22px; background: #F6C34A; font-size: 11px">S</span></span><span style="margin-left: -8px; display: flex"><span class="av" role="img" aria-label="Lee" style="width: 22px; height: 22px; background: #D9D7FF; font-size: 11px">L</span></span></span><span class="mut" style="font-size: 12px">42 members</span></span></div>
+      <a href="League.dc.html" aria-label="Join Reading League: Winter" style="width: 44px; height: 44px; border-radius: 22px; background: #B93E35; color: #fff; display: flex; align-items: center; justify-content: center; flex: none"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"></path></svg></a>
+    </div>
+    <div class="card" style="padding: 12px 14px; display: flex; gap: 12px; align-items: center">
+      <span style="width: 52px; height: 52px; border-radius: 16px; background: #E8F6EC; flex: none; display: flex; align-items: center; justify-content: center"><img class="ic" src="./assets/3425fe6baec0765251bf5300a5b18a74.png" alt="" style="width: 37px; height: 37px"></span>
+      <div style="flex: 1; display: flex; flex-direction: column; gap: 3px"><span class="h" style="font-size: 17px">Move Every Day</span><span class="mut" style="font-size: 13px; font-weight: 500">Month · Fitness theme · Jan 1</span><span style="display: flex; align-items: center; gap: 6px"><span style="display: flex; align-items: center"><span style="margin-left: 0px; display: flex"><span class="av" role="img" aria-label="Jordan" style="width: 22px; height: 22px; background: #CBEED7; font-size: 11px">J</span></span><span style="margin-left: -8px; display: flex"><span class="av" role="img" aria-label="Lee" style="width: 22px; height: 22px; background: #D9D7FF; font-size: 11px">L</span></span><span style="margin-left: -8px; display: flex"><span class="av" role="img" aria-label="Alex" style="width: 22px; height: 22px; background: #7CAEDB; font-size: 11px">A</span></span></span><span class="mut" style="font-size: 12px">18 members</span></span></div>
+      <a href="League.dc.html" aria-label="Join Move Every Day" style="width: 44px; height: 44px; border-radius: 22px; background: #B93E35; color: #fff; display: flex; align-items: center; justify-content: center; flex: none"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"></path></svg></a>
+    </div>
+    <div class="card" style="padding: 12px 14px; display: flex; gap: 12px; align-items: center">
+      <span style="width: 52px; height: 52px; border-radius: 16px; background: #EFEEFF; flex: none; display: flex; align-items: center; justify-content: center"><img class="ic" src="./assets/c876202a02ec8318a4630ff39745f2c3.png" alt="" style="width: 37px; height: 37px"></span>
+      <div style="flex: 1; display: flex; flex-direction: column; gap: 3px"><span class="h" style="font-size: 17px">500 Words a Day</span><span class="mut" style="font-size: 13px; font-weight: 500">Month · Writing theme · Jan 1</span><span style="display: flex; align-items: center; gap: 6px"><span style="display: flex; align-items: center"><span style="margin-left: 0px; display: flex"><span class="av" role="img" aria-label="Lee" style="width: 22px; height: 22px; background: #D9D7FF; font-size: 11px">L</span></span><span style="margin-left: -8px; display: flex"><span class="av" role="img" aria-label="Sam" style="width: 22px; height: 22px; background: #F6C34A; font-size: 11px">S</span></span></span><span class="mut" style="font-size: 12px">11 members</span></span></div>
+      <a href="League.dc.html" aria-label="Join 500 Words a Day" style="width: 44px; height: 44px; border-radius: 22px; background: #B93E35; color: #fff; display: flex; align-items: center; justify-content: center; flex: none"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"></path></svg></a>
+    </div>
+    <div class="card" style="padding: 12px 14px; display: flex; gap: 12px; align-items: center">
+      <span style="width: 52px; height: 52px; border-radius: 16px; background: #FFF1E8; flex: none; display: flex; align-items: center; justify-content: center"><img class="ic" src="./assets/bd34b43f50b38ba299eb7a5f37ee2977.png" alt="" style="width: 37px; height: 37px"></span>
+      <div style="flex: 1; display: flex; flex-direction: column; gap: 3px"><span class="h" style="font-size: 17px">Big 2027 Goals</span><span class="mut" style="font-size: 13px; font-weight: 500">Year · own goals · Jan 1</span><span style="display: flex; align-items: center; gap: 6px"><span style="display: flex; align-items: center"><span style="margin-left: 0px; display: flex"><span class="av" role="img" aria-label="Alex" style="width: 22px; height: 22px; background: #7CAEDB; font-size: 11px">A</span></span><span style="margin-left: -8px; display: flex"><span class="av" role="img" aria-label="Priya" style="width: 22px; height: 22px; background: #FFB39E; font-size: 11px">P</span></span></span><span class="mut" style="font-size: 12px">9 members</span></span></div>
+      <a href="League.dc.html" aria-label="Join Big 2027 Goals" style="width: 44px; height: 44px; border-radius: 22px; background: #B93E35; color: #fff; display: flex; align-items: center; justify-content: center; flex: none"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"></path></svg></a>
+    </div>
+    <button type="button" disabled="" style="margin-top: auto; width: 100%; min-height: 50px; border-radius: 16px; background: transparent; border: 2px dashed #D9CFC2; font: 700 15px 'DM Sans', sans-serif; color: #6B6470">+ Start a league (coming soon)</button>
+  </main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

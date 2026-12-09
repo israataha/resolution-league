@@ -1,0 +1,1 @@
+Resolution League — extra icons. Transparent SVG vector redraws. All 64×64 viewBoxes except mountain-flag (110×100). Utility icons use ink outlines. Use mountain-flag as hero, trophy-award for profile, medal for ribbon award. No background tiles.

@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Home: your leagues</title>
+<script src="./_runtime/react.js"></script>
+<script src="./_runtime/react-dom.js"></script>
+<script src="./_runtime/support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,700&amp;family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,600;9..40,700&amp;display=swap">
+<style>
+body{margin:0}
+a{color:#B93E35;text-decoration:none}a:hover{color:#8F2F28}
+.ic{mix-blend-mode:multiply;display:block;object-fit:contain}
+.h{font-family:Fraunces,Georgia,serif;font-weight:700;letter-spacing:-0.01em;margin:0}
+.card{background:#fff;border:1.5px solid #E9E3DA;border-radius:20px;box-shadow:0 3px 0 #E9E3DA;color:#2B2633}
+a.card:hover{color:#2B2633;border-color:#FFB39E}
+.btn{display:flex;align-items:center;justify-content:center;gap:8px;min-height:52px;border-radius:16px;background:#B93E35;color:#fff;font:700 16px 'DM Sans',sans-serif;border:0;box-shadow:0 3px 0 #8F2F28}
+.btn:hover{background:#A3362E;color:#fff}
+.btn2{display:flex;align-items:center;justify-content:center;gap:8px;min-height:48px;border-radius:16px;background:#FFF9F3;color:#2B2633;font:700 15px 'DM Sans',sans-serif;border:1.5px solid #E9E3DA}
+.btn2:hover{color:#2B2633;border-color:#FFB39E}
+.pill{display:inline-flex;align-items:center;gap:5px;padding:4px 10px;border-radius:999px;font-size:12px;font-weight:700;background:#FFEDE4;color:#B93E35}
+.pill.n{background:#F3EEE6;color:#4A4452}.pill.ok{background:#CBEED7;color:#1F5A36}
+.av{border-radius:50%;flex:none;display:flex;align-items:center;justify-content:center;font-weight:700;color:#2B2633;border:2px solid #fff}
+.lbl{font-size:12px;font-weight:700;letter-spacing:.07em;text-transform:uppercase;color:#6B6470}
+.mut{color:#6B6470}
+.tab{display:flex;flex-direction:column;align-items:center;gap:3px;min-width:76px;min-height:48px;font-size:12px;font-weight:700;color:#6B6470}
+.tab .ic{width:30px;height:30px;filter:grayscale(1);opacity:.55}
+.tab[aria-current] {color:#B93E35}.tab[aria-current] .ic{filter:none;opacity:1}
+</style>
+</helmet>
+<div style="width: 390px; height: 844px; box-sizing: border-box; background: #FFF9F3; color: #2B2633; font-family: 'DM Sans', system-ui, sans-serif; display: flex; flex-direction: column; overflow: hidden; position: relative">
+
+  <header style="padding: 52px 20px 8px; display: flex; align-items: center; justify-content: space-between">
+    <div style="display: flex; align-items: center; gap: 8px"><svg class="ic" aria-hidden="true" width="40" height="40" viewBox="0 0 220 220" style="overflow: visible"><path d="M150 84 V20" stroke="#2B2633" stroke-width="7" stroke-linecap="round" fill="none"></path><path d="M150 18 C170 12 188 30 212 28 C193 38 174 44 150 54 Z" fill="#FF6F61" stroke="#2B2633" stroke-width="6" stroke-linejoin="round"></path><path d="M171.0 24.5 L173.1 30.1 L179.1 30.4 L174.4 34.1 L176.0 39.9 L171.0 36.6 L166.0 39.9 L167.6 34.1 L162.9 30.4 L168.9 30.1 Z" fill="#FFFFFF"></path><circle cx="150" cy="15" r="8" fill="#2B2633"></circle><path d="M100 205 L111 94 Q113 80 127 80 L176 80 Q190 80 192 94 L206 205 Z" fill="#FF6F61" stroke="#2B2633" stroke-width="7" stroke-linejoin="round"></path><path d="M56 205 L62 134 Q64 121 77 121 L128 121 Q141 121 142 134 L147 205 Z" fill="#FFF1E2" stroke="#2B2633" stroke-width="7" stroke-linejoin="round"></path><path d="M14 205 L18 162 Q19 150 31 150 L74 150 Q86 150 87 162 L90 205 Z" fill="#7CAEDB" stroke="#2B2633" stroke-width="7" stroke-linejoin="round"></path></svg><span class="h" style="font-size: 20px; line-height: 1">Resolution<br>League</span></div>
+    <a href="FindLeagues.dc.html" aria-label="Find leagues" style="width: 44px; height: 44px; border-radius: 22px; background: #fff; border: 1.5px solid #E9E3DA; display: flex; align-items: center; justify-content: center; color: #2B2633"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><path d="M20 20l-4-4"></path></svg></a>
+  </header>
+  <main style="flex: 1; padding: 6px 20px 16px; display: flex; flex-direction: column; gap: 12px; overflow: hidden">
+    <h2 class="h" style="font-size: 22px">My leagues</h2>
+    <a class="card" href="League.dc.html" style="padding: 14px; display: flex; gap: 14px; align-items: center">
+      <span style="width: 60px; height: 60px; border-radius: 16px; background: #FFF1E8; flex: none; display: flex; align-items: center; justify-content: center"><img class="ic" src="./assets/4a690af48095ec64db273170f12c6483.png" alt="" style="width: 43px; height: 43px"></span>
+      <div style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px">
+        <span class="h" style="font-size: 19px">Reading League</span>
+        <span class="mut" style="font-size: 13px; font-weight: 500">Quarter · Week 3 of 13</span>
+        <span style="display: flex; align-items: center; gap: 8px"><span style="display: flex; align-items: center"><span style="margin-left: 0px; display: flex"><span class="av" role="img" aria-label="Alex" style="width: 26px; height: 26px; background: #7CAEDB; font-size: 11px">A</span></span><span style="margin-left: -8px; display: flex"><span class="av" role="img" aria-label="Priya" style="width: 26px; height: 26px; background: #FFB39E; font-size: 11px">P</span></span><span style="margin-left: -8px; display: flex"><span class="av" role="img" aria-label="Sam" style="width: 26px; height: 26px; background: #F6C34A; font-size: 11px">S</span></span></span><span class="mut" style="font-size: 13px">6 members</span></span>
+        <span style="margin-top: 4px"><span class="pill">Check in by Sun 9pm</span></span>
+      </div>
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#2B2633" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M9 5l7 7-7 7"></path></svg>
+    </a>
+    <a class="card" href="Vote.dc.html" style="padding: 14px; display: flex; gap: 14px; align-items: center">
+      <span style="width: 60px; height: 60px; border-radius: 16px; background: #E6F1FA; flex: none; display: flex; align-items: center; justify-content: center"><img class="ic" src="./assets/ec4870a127f98f9e14a1e7c6584dcf3b.png" alt="" style="width: 43px; height: 43px"></span>
+      <div style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px">
+        <span class="h" style="font-size: 19px">Run Club</span>
+        <span class="mut" style="font-size: 13px; font-weight: 500">Month · Week 2 of 4</span>
+        <span style="display: flex; align-items: center; gap: 8px"><span style="display: flex; align-items: center"><span style="margin-left: 0px; display: flex"><span class="av" role="img" aria-label="Alex" style="width: 26px; height: 26px; background: #7CAEDB; font-size: 11px">A</span></span><span style="margin-left: -8px; display: flex"><span class="av" role="img" aria-label="Sam" style="width: 26px; height: 26px; background: #F6C34A; font-size: 11px">S</span></span><span style="margin-left: -8px; display: flex"><span class="av" role="img" aria-label="Jordan" style="width: 26px; height: 26px; background: #CBEED7; font-size: 11px">J</span></span></span><span class="mut" style="font-size: 13px">5 members</span></span>
+        <span style="margin-top: 4px"><span class="pill" style="background: #FDF0CC; color: #6E4E00">Vote by Wed 9pm</span></span>
+      </div>
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#2B2633" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M9 5l7 7-7 7"></path></svg>
+    </a>
+    <a class="card" href="League.dc.html" style="padding: 14px; display: flex; gap: 14px; align-items: center">
+      <span style="width: 60px; height: 60px; border-radius: 16px; background: #EFEEFF; flex: none; display: flex; align-items: center; justify-content: center"><img class="ic" src="./assets/c876202a02ec8318a4630ff39745f2c3.png" alt="" style="width: 43px; height: 43px"></span>
+      <div style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px">
+        <span class="h" style="font-size: 19px">2027 Writers</span>
+        <span class="mut" style="font-size: 13px; font-weight: 500">Year · Week 1 of 52</span>
+        <span style="display: flex; align-items: center; gap: 8px"><span style="display: flex; align-items: center"><span style="margin-left: 0px; display: flex"><span class="av" role="img" aria-label="Alex" style="width: 26px; height: 26px; background: #7CAEDB; font-size: 11px">A</span></span><span style="margin-left: -8px; display: flex"><span class="av" role="img" aria-label="Lee" style="width: 26px; height: 26px; background: #D9D7FF; font-size: 11px">L</span></span></span><span class="mut" style="font-size: 13px">3 members</span></span>
+        <span style="margin-top: 4px"><span class="pill ok">All done this week</span></span>
+      </div>
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#2B2633" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M9 5l7 7-7 7"></path></svg>
+    </a>
+    <div style="display: flex; align-items: baseline; justify-content: space-between; margin-top: 6px"><h2 class="h" style="font-size: 22px">Open leagues</h2><a href="FindLeagues.dc.html" style="font-weight: 700; font-size: 14px">See all</a></div>
+    <div class="card" style="padding: 12px 14px; display: flex; gap: 12px; align-items: center">
+      <span style="width: 48px; height: 48px; border-radius: 16px; background: #E8F6EC; flex: none; display: flex; align-items: center; justify-content: center"><img class="ic" src="./assets/3425fe6baec0765251bf5300a5b18a74.png" alt="" style="width: 34px; height: 34px"></span>
+      <div style="flex: 1; display: flex; flex-direction: column; gap: 2px"><span class="h" style="font-size: 17px">Move Every Day</span><span class="mut" style="font-size: 13px">Month · starts Jan 1 · 18 members</span></div>
+      <a href="FindLeagues.dc.html" aria-label="Join Move Every Day" style="width: 44px; height: 44px; border-radius: 22px; background: #B93E35; color: #fff; display: flex; align-items: center; justify-content: center"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"></path></svg></a>
+    </div>
+  </main>
+  <nav aria-label="Main" style="display: flex; justify-content: space-around; padding: 10px 12px 26px; background: #fff; border-top: 1.5px solid #E9E3DA">
+    <a class="tab" href="Main.dc.html" aria-current="page"><svg class="ic" aria-hidden="true" width="30" height="30" viewBox="0 0 220 220" style="overflow: visible"><path d="M150 84 V20" stroke="#2B2633" stroke-width="7" stroke-linecap="round" fill="none"></path><path d="M150 18 C170 12 188 30 212 28 C193 38 174 44 150 54 Z" fill="#FF6F61" stroke="#2B2633" stroke-width="6" stroke-linejoin="round"></path><path d="M171.0 24.5 L173.1 30.1 L179.1 30.4 L174.4 34.1 L176.0 39.9 L171.0 36.6 L166.0 39.9 L167.6 34.1 L162.9 30.4 L168.9 30.1 Z" fill="#FFFFFF"></path><circle cx="150" cy="15" r="8" fill="#2B2633"></circle><path d="M100 205 L111 94 Q113 80 127 80 L176 80 Q190 80 192 94 L206 205 Z" fill="#FF6F61" stroke="#2B2633" stroke-width="7" stroke-linejoin="round"></path><path d="M56 205 L62 134 Q64 121 77 121 L128 121 Q141 121 142 134 L147 205 Z" fill="#FFF1E2" stroke="#2B2633" stroke-width="7" stroke-linejoin="round"></path><path d="M14 205 L18 162 Q19 150 31 150 L74 150 Q86 150 87 162 L90 205 Z" fill="#7CAEDB" stroke="#2B2633" stroke-width="7" stroke-linejoin="round"></path></svg>Home</a>
+    <a class="tab" href="Goals.dc.html"><img class="ic" src="./assets/bd34b43f50b38ba299eb7a5f37ee2977.png" alt="">Goals</a>
+    <a class="tab" href="Profile.dc.html"><span class="av" style="width: 30px; height: 30px; background: #FFB39E; font-size: 13px; border-color: #E9E3DA">Y</span>Profile</a>
+  </nav>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

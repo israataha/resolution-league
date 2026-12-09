@@ -1,0 +1,151 @@
+{
+  "artboards": [
+    {
+      "file": "LaunchSplash.dc.html",
+      "x": 0,
+      "y": 0,
+      "w": 390,
+      "h": 844,
+      "title": "Splash",
+      "is_interactive": true
+    },
+    {
+      "file": "Splash.dc.html",
+      "x": 470,
+      "y": 0,
+      "w": 390,
+      "h": 844,
+      "title": "Sign in",
+      "is_interactive": true
+    },
+    {
+      "file": "Main.dc.html",
+      "x": 940,
+      "y": 0,
+      "w": 390,
+      "h": 844,
+      "title": "Home",
+      "is_interactive": true
+    },
+    {
+      "file": "FindLeagues.dc.html",
+      "x": 1410,
+      "y": 0,
+      "w": 390,
+      "h": 844,
+      "title": "Find leagues",
+      "is_interactive": true
+    },
+    {
+      "file": "JoinLink.dc.html",
+      "x": 1880,
+      "y": 0,
+      "w": 390,
+      "h": 844,
+      "title": "Join by link",
+      "is_interactive": true
+    },
+    {
+      "file": "League.dc.html",
+      "x": 2350,
+      "y": 0,
+      "w": 390,
+      "h": 844,
+      "title": "League",
+      "is_interactive": true
+    },
+    {
+      "file": "CheckIn.dc.html",
+      "x": 2820,
+      "y": 0,
+      "w": 390,
+      "h": 844,
+      "title": "Weekly check-in",
+      "is_interactive": true
+    },
+    {
+      "file": "Vote.dc.html",
+      "x": 3290,
+      "y": 0,
+      "w": 390,
+      "h": 844,
+      "title": "Vote",
+      "is_interactive": true
+    },
+    {
+      "file": "Rounds.dc.html",
+      "x": 0,
+      "y": 1264,
+      "w": 390,
+      "h": 844,
+      "title": "Rounds",
+      "is_interactive": true
+    },
+    {
+      "file": "RoundDetail.dc.html",
+      "x": 470,
+      "y": 1264,
+      "w": 390,
+      "h": 844,
+      "title": "Round detail",
+      "is_interactive": true
+    },
+    {
+      "file": "Standings.dc.html",
+      "x": 940,
+      "y": 1264,
+      "w": 390,
+      "h": 844,
+      "title": "Standings",
+      "is_interactive": true
+    },
+    {
+      "file": "Goals.dc.html",
+      "x": 1410,
+      "y": 1264,
+      "w": 390,
+      "h": 844,
+      "title": "Goals tab",
+      "is_interactive": true
+    },
+    {
+      "file": "Profile.dc.html",
+      "x": 1880,
+      "y": 1264,
+      "w": 390,
+      "h": 844,
+      "title": "Profile tab",
+      "is_interactive": true
+    }
+  ],
+  "annotations": [
+    {
+      "id": "n1",
+      "x": 0,
+      "y": -300,
+      "w": 240,
+      "maxW": 3680,
+      "text": "Splash, sign in, Home tab: find, join and play a league",
+      "kind": "title1"
+    },
+    {
+      "id": "n2",
+      "x": 0,
+      "y": 964,
+      "w": 240,
+      "maxW": 2270,
+      "text": "Rounds, standings, Goals tab, Profile tab",
+      "kind": "title1"
+    },
+    {
+      "id": "n3",
+      "x": 2350,
+      "y": 1264,
+      "w": 320,
+      "text": "API contract and lexicons for these screens: https://claude.ai/artifact/TvxAcNUzPapeXq1zwAsxFU"
+    }
+  ],
+  "launch": {
+    "view": "canvas"
+  }
+}

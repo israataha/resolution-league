@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Weekly check-in</title>
+<script src="./_runtime/react.js"></script>
+<script src="./_runtime/react-dom.js"></script>
+<script src="./_runtime/support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,700&amp;family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,600;9..40,700&amp;display=swap">
+<style>
+body{margin:0}
+a{color:#B93E35;text-decoration:none}a:hover{color:#8F2F28}
+.ic{mix-blend-mode:multiply;display:block;object-fit:contain}
+.h{font-family:Fraunces,Georgia,serif;font-weight:700;letter-spacing:-0.01em;margin:0}
+.card{background:#fff;border:1.5px solid #E9E3DA;border-radius:20px;box-shadow:0 3px 0 #E9E3DA;color:#2B2633}
+a.card:hover{color:#2B2633;border-color:#FFB39E}
+.btn{display:flex;align-items:center;justify-content:center;gap:8px;min-height:52px;border-radius:16px;background:#B93E35;color:#fff;font:700 16px 'DM Sans',sans-serif;border:0;box-shadow:0 3px 0 #8F2F28}
+.btn:hover{background:#A3362E;color:#fff}
+.btn2{display:flex;align-items:center;justify-content:center;gap:8px;min-height:48px;border-radius:16px;background:#FFF9F3;color:#2B2633;font:700 15px 'DM Sans',sans-serif;border:1.5px solid #E9E3DA}
+.btn2:hover{color:#2B2633;border-color:#FFB39E}
+.pill{display:inline-flex;align-items:center;gap:5px;padding:4px 10px;border-radius:999px;font-size:12px;font-weight:700;background:#FFEDE4;color:#B93E35}
+.pill.n{background:#F3EEE6;color:#4A4452}.pill.ok{background:#CBEED7;color:#1F5A36}
+.av{border-radius:50%;flex:none;display:flex;align-items:center;justify-content:center;font-weight:700;color:#2B2633;border:2px solid #fff}
+.lbl{font-size:12px;font-weight:700;letter-spacing:.07em;text-transform:uppercase;color:#6B6470}
+.mut{color:#6B6470}
+.tab{display:flex;flex-direction:column;align-items:center;gap:3px;min-width:76px;min-height:48px;font-size:12px;font-weight:700;color:#6B6470}
+.tab .ic{width:30px;height:30px;filter:grayscale(1);opacity:.55}
+.tab[aria-current] {color:#B93E35}.tab[aria-current] .ic{filter:none;opacity:1}
+</style>
+</helmet>
+<div style="width: 390px; height: 844px; box-sizing: border-box; background: #FFF9F3; color: #2B2633; font-family: 'DM Sans', system-ui, sans-serif; display: flex; flex-direction: column; overflow: hidden; position: relative">
+
+  <header style="padding: 54px 20px 10px; display: flex; align-items: center; gap: 6px">
+    <a href="League.dc.html" aria-label="Back to league" style="width: 44px; height: 44px; margin-left: -12px; display: flex; align-items: center; justify-content: center; color: #2B2633"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"></path></svg></a>
+    <div style="display: flex; flex-direction: column; gap: 1px"><h1 class="h" style="font-size: 27px">Weekly check-in</h1><span class="mut" style="font-size: 14px; font-weight: 500">Reading League · Week 3 of 13</span></div>
+  </header>
+  <main style="flex: 1; padding: 4px 20px 28px; display: flex; flex-direction: column; gap: 14px">
+    <div class="card" style="padding: 14px; display: flex; gap: 12px; align-items: center; background: #FFF1E8; border-color: #FFD3C2; box-shadow: 0 3px 0 #FFD3C2">
+      <img class="ic" src="./assets/bd34b43f50b38ba299eb7a5f37ee2977.png" alt="" style="width: 44px; height: 44px">
+      <div style="display: flex; flex-direction: column; gap: 2px"><span class="h" style="font-size: 19px">Read 100 pages</span><span style="font-size: 13px; font-weight: 500; color: #4A4452">Part of: Read 4 books this quarter</span></div>
+    </div>
+    <h2 class="h" style="font-size: 20px; text-align: center; margin-top: 2px">How did it go this week?</h2>
+    <div style="display: flex; gap: 10px"><button type="button" aria-pressed="true" style="flex: 1; min-height: 92px; border-radius: 18px; background: #E8F6EC; border: 2px solid #5DBB7E; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; font: 700 14px 'DM Sans', sans-serif; color: #2B2633"><svg width="40" height="40" viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="21" fill="#7BD39A" stroke="#2B2633" stroke-width="2.6"></circle><circle cx="17" cy="19" r="2.6" fill="#2B2633"></circle><circle cx="31" cy="19" r="2.6" fill="#2B2633"></circle><path d="M15 26c3 4 15 4 18 0" stroke="#2B2633" stroke-width="2.6" fill="none" stroke-linecap="round"></path></svg>On track</button><button type="button" aria-pressed="false" style="flex: 1; min-height: 92px; border-radius: 18px; background: #fff; border: 1.5px solid #E9E3DA; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; font: 700 14px 'DM Sans', sans-serif; color: #2B2633"><svg width="40" height="40" viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="21" fill="#F6C34A" stroke="#2B2633" stroke-width="2.6"></circle><circle cx="17" cy="19" r="2.6" fill="#2B2633"></circle><circle cx="31" cy="19" r="2.6" fill="#2B2633"></circle><path d="M16 28h16" stroke="#2B2633" stroke-width="2.6" stroke-linecap="round"></path></svg>Mixed</button><button type="button" aria-pressed="false" style="flex: 1; min-height: 92px; border-radius: 18px; background: #fff; border: 1.5px solid #E9E3DA; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; font: 700 14px 'DM Sans', sans-serif; color: #2B2633"><svg width="40" height="40" viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="21" fill="#D9D3CB" stroke="#2B2633" stroke-width="2.6"></circle><circle cx="17" cy="19" r="2.6" fill="#2B2633"></circle><circle cx="31" cy="19" r="2.6" fill="#2B2633"></circle><path d="M15 31c3-4 15-4 18 0" stroke="#2B2633" stroke-width="2.6" fill="none" stroke-linecap="round"></path></svg>Off track</button></div>
+    <span class="lbl">I did it, here's the proof</span>
+    <div style="display: flex; gap: 10px">
+      <button type="button" style="width: 104px; height: 96px; flex: none; border-radius: 18px; border: 2px dashed #FFB39E; background: #FFF9F3; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; font: 700 13px 'DM Sans', sans-serif; color: #B93E35"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3v11H4z"></path><circle cx="12" cy="13" r="3.5"></circle></svg>Add photo</button>
+      <label style="flex: 1; display: flex; flex-direction: column; gap: 6px; justify-content: center"><span style="font-size: 14px; font-weight: 700">Or add a link</span><input type="url" placeholder="https://" style="min-height: 48px; box-sizing: border-box; border-radius: 14px; border: 1.5px solid #E9E3DA; background: #fff; padding: 0 14px; font: 500 15px 'DM Sans', sans-serif; color: #2B2633"></label>
+    </div>
+    <label style="display: flex; flex-direction: column; gap: 6px"><span class="lbl">Reflection</span><textarea rows="3" placeholder="A solid week: read on the train every morning…" style="resize: none; border-radius: 16px; border: 1.5px solid #E9E3DA; background: #fff; padding: 12px 14px; font: 500 15px/1.4 'DM Sans', sans-serif; color: #2B2633"></textarea></label>
+    <a class="btn" href="League.dc.html" style="margin-top: auto">Check in</a>
+  </main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

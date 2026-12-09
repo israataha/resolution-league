@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Resolution League" width="220" height="220" viewBox="0 0 220 220" overflow="visible">
+<style>
+.blk{transform-box:fill-box;transform-origin:50% 100%;animation:rise 1.5s cubic-bezier(.3,1.4,.5,1) both}
+.b2{animation-delay:.06s}.b3{animation-delay:.12s}
+.flag{animation:drop 1.5s ease-out both}
+.cloth{transform-box:fill-box;transform-origin:0% 50%;animation:wave 1.5s ease-in-out both}
+@keyframes rise{0%{transform:scaleY(0)}24%{transform:scaleY(1.06)}30%,100%{transform:scaleY(1)}}
+@keyframes drop{0%,26%{transform:translateY(-150px);opacity:0}30%{opacity:1}60%{transform:translateY(7px)}72%{transform:translateY(-5px)}85%{transform:translateY(2px)}100%{transform:translateY(0);opacity:1}}
+@keyframes wave{0%,62%{transform:none}75%{transform:skewY(-5deg) scaleX(.96)}88%{transform:skewY(3deg)}100%{transform:none}}
+@media (prefers-reduced-motion: reduce){.blk,.flag,.cloth{animation:none}}
+</style>
+<g class="flag">
+<path d="M150 84 V20" stroke="#2B2633" stroke-width="7" stroke-linecap="round" fill="none"/>
+<g class="cloth"><path d="M150 18 C170 12 188 30 212 28 C193 38 174 44 150 54 Z" fill="#FF6F61" stroke="#2B2633" stroke-width="6" stroke-linejoin="round"/><path d="M171.0 24.5 L173.1 30.1 L179.1 30.4 L174.4 34.1 L176.0 39.9 L171.0 36.6 L166.0 39.9 L167.6 34.1 L162.9 30.4 L168.9 30.1 Z" fill="#FFFFFF"/></g>
+<circle cx="150" cy="15" r="8" fill="#2B2633"/>
+</g>
+<path class="blk b3" d="M100 205 L111 94 Q113 80 127 80 L176 80 Q190 80 192 94 L206 205 Z" fill="#FF6F61" stroke="#2B2633" stroke-width="7" stroke-linejoin="round"/>
+<path class="blk b2" d="M56 205 L62 134 Q64 121 77 121 L128 121 Q141 121 142 134 L147 205 Z" fill="#FFF1E2" stroke="#2B2633" stroke-width="7" stroke-linejoin="round"/>
+<path class="blk" d="M14 205 L18 162 Q19 150 31 150 L74 150 Q86 150 87 162 L90 205 Z" fill="#7CAEDB" stroke="#2B2633" stroke-width="7" stroke-linejoin="round"/>
+</svg>

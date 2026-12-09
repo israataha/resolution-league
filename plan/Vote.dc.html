@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Vote on this week</title>
+<script src="./_runtime/react.js"></script>
+<script src="./_runtime/react-dom.js"></script>
+<script src="./_runtime/support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,700&amp;family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,600;9..40,700&amp;display=swap">
+<style>
+body{margin:0}
+a{color:#B93E35;text-decoration:none}a:hover{color:#8F2F28}
+.ic{mix-blend-mode:multiply;display:block;object-fit:contain}
+.h{font-family:Fraunces,Georgia,serif;font-weight:700;letter-spacing:-0.01em;margin:0}
+.card{background:#fff;border:1.5px solid #E9E3DA;border-radius:20px;box-shadow:0 3px 0 #E9E3DA;color:#2B2633}
+a.card:hover{color:#2B2633;border-color:#FFB39E}
+.btn{display:flex;align-items:center;justify-content:center;gap:8px;min-height:52px;border-radius:16px;background:#B93E35;color:#fff;font:700 16px 'DM Sans',sans-serif;border:0;box-shadow:0 3px 0 #8F2F28}
+.btn:hover{background:#A3362E;color:#fff}
+.btn2{display:flex;align-items:center;justify-content:center;gap:8px;min-height:48px;border-radius:16px;background:#FFF9F3;color:#2B2633;font:700 15px 'DM Sans',sans-serif;border:1.5px solid #E9E3DA}
+.btn2:hover{color:#2B2633;border-color:#FFB39E}
+.pill{display:inline-flex;align-items:center;gap:5px;padding:4px 10px;border-radius:999px;font-size:12px;font-weight:700;background:#FFEDE4;color:#B93E35}
+.pill.n{background:#F3EEE6;color:#4A4452}.pill.ok{background:#CBEED7;color:#1F5A36}
+.av{border-radius:50%;flex:none;display:flex;align-items:center;justify-content:center;font-weight:700;color:#2B2633;border:2px solid #fff}
+.lbl{font-size:12px;font-weight:700;letter-spacing:.07em;text-transform:uppercase;color:#6B6470}
+.mut{color:#6B6470}
+.tab{display:flex;flex-direction:column;align-items:center;gap:3px;min-width:76px;min-height:48px;font-size:12px;font-weight:700;color:#6B6470}
+.tab .ic{width:30px;height:30px;filter:grayscale(1);opacity:.55}
+.tab[aria-current] {color:#B93E35}.tab[aria-current] .ic{filter:none;opacity:1}
+</style>
+</helmet>
+<div style="width: 390px; height: 844px; box-sizing: border-box; background: #FFF9F3; color: #2B2633; font-family: 'DM Sans', system-ui, sans-serif; display: flex; flex-direction: column; overflow: hidden; position: relative">
+
+  <header style="padding: 54px 20px 10px; display: flex; align-items: center; gap: 6px">
+    <a href="Main.dc.html" aria-label="Back" style="width: 44px; height: 44px; margin-left: -12px; display: flex; align-items: center; justify-content: center; color: #2B2633"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"></path></svg></a>
+    <div style="display: flex; flex-direction: column; gap: 1px"><h1 class="h" style="font-size: 27px">Vote: Week 2</h1><span class="mut" style="font-size: 14px; font-weight: 500">Run Club · closes Wed 9pm</span></div>
+  </header>
+  <main style="flex: 1; padding: 2px 20px 26px; display: flex; flex-direction: column; gap: 10px; overflow: hidden">
+    <div style="display: flex; align-items: center; gap: 10px"><img class="ic" src="./assets/4f6a1ad0c7c5878e701d35b0d0d00301.png" alt="" style="width: 40px; height: 40px"><span style="font-size: 14px; font-weight: 500; line-height: 1.35">Pick your 1st, 2nd and 3rd. Votes stay hidden until voting closes.</span></div>
+    <div class="card" style="padding: 12px; display: flex; flex-direction: column; gap: 10px; border-color: #FFB39E; box-shadow: 0 3px 0 #FFB39E">
+      <div style="display: flex; gap: 10px; align-items: flex-start"><span class="av" role="img" aria-label="Alex" style="width: 34px; height: 34px; background: #7CAEDB; font-size: 13px">A</span><div style="flex: 1; display: flex; flex-direction: column; gap: 2px"><span style="font-weight: 700; font-size: 14px">Alex · <span class="mut" style="font-weight: 600">Run 3 times</span></span><span style="font-size: 13px; line-height: 1.35; color: #4A4452">Three runs, 14 miles. The hill route finally felt easy.</span></div><span style="width: 60px; height: 60px; border-radius: 14px; flex: none; background: #E6F1FA; overflow: hidden; display: flex"><img src="./assets/b586efc047d9d86577948dec25fd5813.png" alt="Proof photo" style="width: 100%; height: 100%; object-fit: cover"></span></div>
+      <div style="display: flex; gap: 6px"><button type="button" aria-pressed="true" style="flex: 1; min-height: 40px; border-radius: 12px; font: 700 13px 'DM Sans', sans-serif; color: #2B2633; background: #F6C34A; border: 2px solid #2B2633">1st</button><button type="button" aria-pressed="false" style="flex: 1; min-height: 40px; border-radius: 12px; font: 700 13px 'DM Sans', sans-serif; color: #2B2633; background: #FFF9F3; border: 1.5px solid #E9E3DA">2nd</button><button type="button" aria-pressed="false" style="flex: 1; min-height: 40px; border-radius: 12px; font: 700 13px 'DM Sans', sans-serif; color: #2B2633; background: #FFF9F3; border: 1.5px solid #E9E3DA">3rd</button></div>
+    </div>
+    <div class="card" style="padding: 12px; display: flex; flex-direction: column; gap: 10px; border-color: #FFB39E; box-shadow: 0 3px 0 #FFB39E">
+      <div style="display: flex; gap: 10px; align-items: flex-start"><span class="av" role="img" aria-label="Priya" style="width: 34px; height: 34px; background: #FFB39E; font-size: 13px">P</span><div style="flex: 1; display: flex; flex-direction: column; gap: 2px"><span style="font-weight: 700; font-size: 14px">Priya · <span class="mut" style="font-weight: 600">Train for a 10K</span></span><span style="font-size: 13px; line-height: 1.35; color: #4A4452">Two tempo runs and a long run. Strava week linked.</span></div><span style="width: 60px; height: 60px; border-radius: 14px; flex: none; background: #EFEEFF; display: flex; align-items: center; justify-content: center; color: #4A4452"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-label="Link"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"></path><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"></path></svg></span></div>
+      <div style="display: flex; gap: 6px"><button type="button" aria-pressed="false" style="flex: 1; min-height: 40px; border-radius: 12px; font: 700 13px 'DM Sans', sans-serif; color: #2B2633; background: #FFF9F3; border: 1.5px solid #E9E3DA">1st</button><button type="button" aria-pressed="true" style="flex: 1; min-height: 40px; border-radius: 12px; font: 700 13px 'DM Sans', sans-serif; color: #2B2633; background: #7CAEDB; border: 2px solid #2B2633">2nd</button><button type="button" aria-pressed="false" style="flex: 1; min-height: 40px; border-radius: 12px; font: 700 13px 'DM Sans', sans-serif; color: #2B2633; background: #FFF9F3; border: 1.5px solid #E9E3DA">3rd</button></div>
+    </div>
+    <div class="card" style="padding: 12px; display: flex; flex-direction: column; gap: 10px; ">
+      <div style="display: flex; gap: 10px; align-items: flex-start"><span class="av" role="img" aria-label="Jordan" style="width: 34px; height: 34px; background: #CBEED7; font-size: 13px">J</span><div style="flex: 1; display: flex; flex-direction: column; gap: 2px"><span style="font-weight: 700; font-size: 14px">Jordan · <span class="mut" style="font-weight: 600">8,000 steps a day</span></span><span style="font-size: 13px; line-height: 1.35; color: #4A4452">Hit it 6 of 7 days. Rained out on Thursday.</span></div><span style="width: 60px; height: 60px; border-radius: 14px; flex: none; background: #E6F1FA; overflow: hidden; display: flex"><img src="./assets/b586efc047d9d86577948dec25fd5813.png" alt="Proof photo" style="width: 100%; height: 100%; object-fit: cover"></span></div>
+      <div style="display: flex; gap: 6px"><button type="button" aria-pressed="false" style="flex: 1; min-height: 40px; border-radius: 12px; font: 700 13px 'DM Sans', sans-serif; color: #2B2633; background: #FFF9F3; border: 1.5px solid #E9E3DA">1st</button><button type="button" aria-pressed="false" style="flex: 1; min-height: 40px; border-radius: 12px; font: 700 13px 'DM Sans', sans-serif; color: #2B2633; background: #FFF9F3; border: 1.5px solid #E9E3DA">2nd</button><button type="button" aria-pressed="false" style="flex: 1; min-height: 40px; border-radius: 12px; font: 700 13px 'DM Sans', sans-serif; color: #2B2633; background: #FFF9F3; border: 1.5px solid #E9E3DA">3rd</button></div>
+    </div>
+    <div class="card" style="padding: 12px; display: flex; flex-direction: column; gap: 10px; ">
+      <div style="display: flex; gap: 10px; align-items: flex-start"><span class="av" role="img" aria-label="Sam" style="width: 34px; height: 34px; background: #F6C34A; font-size: 13px">S</span><div style="flex: 1; display: flex; flex-direction: column; gap: 2px"><span style="font-weight: 700; font-size: 14px">Sam · <span class="mut" style="font-weight: 600">Couch to 5K</span></span><span style="font-size: 13px; line-height: 1.35; color: #4A4452">All three sessions, even the early one.</span></div><span style="width: 60px; height: 60px; border-radius: 14px; flex: none; background: #E6F1FA; overflow: hidden; display: flex"><img src="./assets/b586efc047d9d86577948dec25fd5813.png" alt="Proof photo" style="width: 100%; height: 100%; object-fit: cover"></span></div>
+      <div style="display: flex; gap: 6px"><button type="button" aria-pressed="false" style="flex: 1; min-height: 40px; border-radius: 12px; font: 700 13px 'DM Sans', sans-serif; color: #2B2633; background: #FFF9F3; border: 1.5px solid #E9E3DA">1st</button><button type="button" aria-pressed="false" style="flex: 1; min-height: 40px; border-radius: 12px; font: 700 13px 'DM Sans', sans-serif; color: #2B2633; background: #FFF9F3; border: 1.5px solid #E9E3DA">2nd</button><button type="button" aria-pressed="false" style="flex: 1; min-height: 40px; border-radius: 12px; font: 700 13px 'DM Sans', sans-serif; color: #2B2633; background: #FFF9F3; border: 1.5px solid #E9E3DA">3rd</button></div>
+    </div>
+    <a class="btn" href="Main.dc.html" style="margin-top: auto">Submit vote</a>
+  </main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>
