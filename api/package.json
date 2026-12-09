@@ -4,7 +4,8 @@
   "description": "",
   "scripts": {
     "dev": "wrangler dev",
-    "deploy": "wrangler deploy",
+    "deploy": "echo 'Deploy with: wrangler deploy --env staging|production (see DEPLOY.md)' && exit 1",
+    "verify:deploy": "tsx scripts/verify-deploy.ts",
     "typecheck": "tsc -p .",
     "smoke": "tsx scripts/smoke.ts",
     "keygen": "tsx scripts/generate-key.ts",
