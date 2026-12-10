@@ -20,7 +20,9 @@
 .rl-sidebar nav a,.rl-account {display:flex;align-items:center;gap:12px;padding:11px 16px;border-radius:14px;color:#4b4655;text-decoration:none;font:15px DMSans_700Bold,sans-serif}
 .rl-sidebar nav a:hover,.rl-account:hover {background:#f6eee6}
 .rl-sidebar nav a.current {background:#ffede4;color:#b93e35}
-.rl-account {margin-top:auto;border-top:1px solid #e9e3da;border-radius:0;padding:18px 8px 0}
+.rl-account {position:relative;margin-top:auto;padding:10px 8px}
+.rl-account::before {content:"";position:absolute;inset:-8px 0 auto;border-top:1px solid #e9e3da;pointer-events:none}
+.rl-account:focus-visible {outline:2px solid #b93e35;outline-offset:2px}
 .rl-account span {min-width:0;overflow-wrap:anywhere}
 .rl-account small {display:block;font:12px DMSans_400Regular,sans-serif}
 @media(max-width:600px){.rl-login{padding:90px 16px 48px}.rl-login>.rl-wordmark{top:20px;left:20px}.rl-login-card{padding:26px 22px}.rl-login-card h1{font-size:29px}}
