@@ -1,6 +1,6 @@
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { View } from 'react-native';
+import { Platform, View } from 'react-native';
 
 import type { LeagueDetail } from '@/api/contract';
 import { useDeleteLeague } from '@/api/hooks';
@@ -14,14 +14,14 @@ export function DeleteLeagueControl({ league }: { league: LeagueDetail }) {
 
   if (!league.isAdmin) return null;
   if (!confirming) {
-    return <Button variant="secondary" title="Delete league" onPress={() => setConfirming(true)} />;
+    return <Button style={Platform.OS === 'web' && { alignSelf: 'flex-start' }} variant="secondary" title="Delete league" onPress={() => setConfirming(true)} />;
   }
   return (
-    <Card style={{ gap: 12 }}>
+    <Card style={{ padding: 20, gap: 12 }}>
       <Heading accessibilityRole="header">Delete {league.name}?</Heading>
       <Body>This permanently removes the league for every member. This action cannot be undone.</Body>
       {deletion.error && <Body accessibilityRole="alert" color={brand.deepCoral}>{deletion.error.message}</Body>}
-      <View style={{ gap: 8 }}>
+      <View style={{ gap: 8, ...(Platform.OS === 'web' && { flexDirection: 'row', flexWrap: 'wrap' }) }}>
         <Button title="Cancel" variant="secondary" disabled={deletion.isPending} onPress={() => {
           deletion.reset();
           setConfirming(false);
