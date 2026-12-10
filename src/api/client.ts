@@ -69,6 +69,7 @@ const q = (params: Record<string, string | undefined>) => {
 
 /** One typed function per route in contract.ts. */
 export const api = {
+  searchGroups: (q: string) => request<{ did: string; handle: string; url: string }[]>('GET', '/groups/search?q=' + encodeURIComponent(q)),
   // auth
   login: (b: C.LoginRequest) => request<C.LoginResponse>('POST', '/auth/login', b, { auth: false }),
   logout: () => request<void>('POST', '/auth/logout'),

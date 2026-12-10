@@ -8,6 +8,9 @@ import type * as C from './contract';
 
 export const useMyLeagues = (enabled = true) => useQuery({ enabled, queryKey: ['leagues'], queryFn: api.myLeagues });
 
+export const usePublicGroups = (q: string, enabled: boolean) =>
+  useQuery({ queryKey: ['public-groups', q], queryFn: () => api.searchGroups(q), enabled: enabled && q.length >= 2 });
+
 export const useOpenLeagues = (p: { q?: string; duration?: C.Duration }) =>
   useQuery({ queryKey: ['leagues', 'open', p], queryFn: () => api.openLeagues(p), placeholderData: (prev) => prev });
 

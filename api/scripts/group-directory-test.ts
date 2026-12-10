@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { configuredGroupHost, memberGroups } from '../src/group-directory';
+import { configuredGroupHost, memberGroups, searchPublicGroups } from '../src/group-directory';
 import { createTestApp } from '../src/testing/app';
 
 const host = configuredGroupHost('https://host.test', 'did:web:host.test')!;
@@ -31,3 +31,16 @@ assert.equal((await app.app.request('/me/groups', {headers})).status, 503);
 delete app.deps.listMemberGroups;
 assert.deepEqual(await (await app.app.request('/me/groups', {headers})).json(), {configured:false, groups:[]});
 console.log('Group directory authentication, pagination, isolation, outage and disabled configuration passed.');
+
+const readers = { did: 'did:web:readers.test', handle: 'readers.test' };
+app.deps.searchGroups = q => searchPublicGroups(host, q, async input => {
+  const url = new URL(String(input));
+  if (url.pathname.endsWith('searchActors')) return Response.json({ actors: [readers, readers, { did }] });
+  if (url.searchParams.get('group') === readers.did) return Response.json({ group: readers });
+  return Response.json({ error: 'GroupNotFound' }, { status: 400 });
+});
+assert.deepEqual(await (await app.app.request('/groups/search?q=read', { headers })).json(),
+  [{ ...readers, url: 'https://host.test/g/readers.test' }]);
+assert.equal((await app.app.request('/groups/search?q=r', { headers })).status, 400);
+app.deps.searchGroups = q => searchPublicGroups(host, q, async () => new Response(null, { status: 503 }));
+assert.equal((await app.app.request('/groups/search?q=read', { headers })).status, 503);

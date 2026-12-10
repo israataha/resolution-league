@@ -1,4 +1,4 @@
-import { isValidDid } from '@atproto/syntax';
+import { isValidDid, isValidHandle } from '@atproto/syntax';
 import type { PdsSession } from './auth/spaces';
 
 const method = 'org.atgrp.internal.getActorGroups';
@@ -11,7 +11,7 @@ export interface GroupHost {
 export function configuredGroupHost(origin?: string, audience?: string): GroupHost | undefined {
   if (!origin && !audience) return undefined;
   if (!origin || !audience || new URL(origin).origin !== origin || !origin.startsWith('https://') ||
-      !/^did:[^#]+(#atproto_group)?$/.test(audience) || !isValidDid(audience.split('#')[0])) {
+      !/^did:[^#]+(#atproto_group|#atgrp)?$/.test(audience) || !isValidDid(audience.split('#')[0])) {
     throw new Error('Configure the verified Group Host HTTPS origin and service DID together.');
   }
   return { origin, audience };
@@ -47,4 +47,30 @@ export async function memberGroups(host: GroupHost, did: string, pds: PdsSession
     cursors.add(cursor);
   } while (cursor);
   return [...groups.values()];
+}
+
+export async function searchPublicGroups(host: GroupHost, query: string, request = fetch) {
+  const signal = AbortSignal.timeout(8000);
+  const rpc = (method: string, params: Record<string, string>) => {
+    const url = new URL('/xrpc/org.atgrp.internal.' + method, host.origin);
+    url.search = new URLSearchParams(params).toString();
+    return request(url, { redirect: 'error', signal });
+  };
+  const response = await rpc('searchActors', { q: query, limit: '12' });
+  if (!response.ok) throw new Error('Group search unavailable.');
+  const { actors } = await response.json() as { actors: { did: string }[] };
+  const ids = [...new Set(actors.slice(0, 12).map(actor => actor.did).filter(isValidDid))];
+  const matches = await Promise.all(ids.map(async did => {
+    const reply = await rpc('getGroup', { group: did });
+    const body = await reply.json() as { error?: string; group?: { did: string; handle: string; deactivated?: boolean } };
+    if (!reply.ok) {
+      if (reply.status < 500 && ['GroupNotFound', 'RepoDeactivated'].includes(body.error ?? '')) return;
+      throw new Error('Could not verify group.');
+    }
+    const group = body.group;
+    if (group?.did === did && isValidHandle(group.handle) && !group.deactivated) {
+      return { did, handle: group.handle, url: new URL('/g/' + group.handle, host.origin).href };
+    }
+  }));
+  return matches.filter(group => group !== undefined);
 }
