@@ -1,0 +1,33 @@
+import assert from 'node:assert/strict';
+import { configuredGroupHost, memberGroups } from '../src/group-directory';
+import { createTestApp } from '../src/testing/app';
+
+const host = configuredGroupHost('https://host.test', 'did:web:host.test')!;
+const did = 'did:web:member.test';
+let proofs = 0;
+const pds = { async fetch(path: string) {
+  const query = new URL(path, 'https://pds.test').searchParams;
+  assert.equal(query.get('aud'), host.audience);
+  assert.equal(query.get('lxm'), 'org.atgrp.internal.getActorGroups');
+  return Response.json({ token: 'fixture-' + ++proofs });
+}};
+const app = createTestApp();
+app.deps.listMemberGroups = actor => memberGroups(host, actor, pds, async (input, init) => {
+  const url = new URL(String(input));
+  assert.equal(url.origin, host.origin);
+  assert.equal(url.searchParams.get('actor'), did);
+  assert.equal(new Headers(init?.headers).get('authorization'), 'Bearer fixture-' + proofs);
+  const group = { did: 'did:web:readers.test', handle: 'readers.test' };
+  return Response.json({ groups: [group], cursor: url.searchParams.has('cursor') ? undefined : 'more' });
+});
+assert.equal((await app.app.request('/me/groups')).status, 401);
+const {headers} = await app.signIn(did);
+const result = await app.app.request('/me/groups?actor=did:web:other.test', {headers});
+assert.equal(result.headers.get('cache-control'), 'private, no-store');
+assert.deepEqual(await result.json(), { configured: true, groups: [{did:'did:web:readers.test',handle:'readers.test',name:'readers.test'}] });
+assert.equal(proofs, 2);
+app.deps.listMemberGroups = async () => { throw new Error('host offline'); };
+assert.equal((await app.app.request('/me/groups', {headers})).status, 503);
+delete app.deps.listMemberGroups;
+assert.deepEqual(await (await app.app.request('/me/groups', {headers})).json(), {configured:false, groups:[]});
+console.log('Group directory authentication, pagination, isolation, outage and disabled configuration passed.');

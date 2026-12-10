@@ -14,6 +14,7 @@ export interface AppDeps extends AuthDeps {
   db: Db;
   /** The clock, in epoch ms. Tests pass a fixed one. */
   now(): number;
+  listMemberGroups?(did: string): Promise<{ did: string; handle: string; name: string }[]>;
   /** Injectable authenticated reader for cross-PDS reads. */
   spaceReader?(did: string): Promise<SpaceReader>;
 }
@@ -27,6 +28,15 @@ export function buildApp(deps: AppDeps): Hono {
   app.use('*', requireSession(deps));
   app.use('*', bodyLimit({ maxSize: 22 * 1024 * 1024, onError: c => c.json({ error: 'invalid_request', message: 'Request exceeds the 22 MB upload limit.' }, 413) }));
   app.route('/', authRoutes(deps)); // real /auth/*, /me, OAuth metadata
+  app.get('/me/groups', requireSession(deps), async c => {
+    c.header('Cache-Control', 'private, no-store');
+    if (!deps.listMemberGroups) return c.json({ groups: [], configured: false });
+    try {
+      return c.json({ groups: await deps.listMemberGroups(c.get('did')), configured: true });
+    } catch {
+      return c.json({ error: 'group_directory_unavailable', message: 'Could not verify your groups.' }, 503);
+    }
+  });
   for (const router of routes(deps)) app.route('/', router); // real handlers, replacing the mock route by route
   app.notFound(c => c.json({ error: 'not_found', message: 'Route not found.' }, 404));
   return app;
