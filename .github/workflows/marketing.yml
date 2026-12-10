@@ -57,4 +57,4 @@ jobs:
         run: |
           curl -fsS --retry 5 --retry-all-errors https://resolutionleague.com/favicon.png -o /tmp/live-favicon.png
           cmp public/favicon.png /tmp/live-favicon.png
-          curl -fsS https://resolutionleague.com/waitlist/client-metadata.json | jq -e '.client_id | endswith("/waitlist/client-metadata.json")'
+          curl -fsS https://resolution-league-marketing.pages.dev/waitlist/client-metadata.json | jq -e '.client_id | endswith("/waitlist/client-metadata.json")'
