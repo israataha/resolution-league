@@ -10,6 +10,8 @@ https://mcp.resolutionleague.com/mcp
 
 Start with due-actions:read. Open the server’s OAuth consent page so I can sign in with my Atmosphere account. Use tools/list to see what I’ve authorized.
 
+Use your MCP client’s OAuth refresh support to keep this connection active under the same grant. If refresh is unavailable or the grant has expired or been revoked, ask me to reconnect with the scopes I approved.
+
 Ask what time and time zone I prefer for a regular check. Once a day is a good starting point. If your agent supports scheduling, set up the agreed check and call get_my_due_actions. Tell me which league and round need attention, the deadline in my time zone, and the app link. Skip repeat reminders for the same action unless I ask.
 
 If I want more help, reconnect and request only the permissions needed:

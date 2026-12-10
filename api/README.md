@@ -110,3 +110,23 @@ Errors are `{ error, message }` with a 4xx status: `unauthorized`, `forbidden`,
 
 Profile pictures are the person's own atproto profile avatar (`Actor.avatar`).
 The mock leaves `avatar` unset; show initials until the real API fills it in.
+
+### MCP connection renewal
+
+The remote MCP endpoint advertises `authorization_code` and `refresh_token` in
+its [authorization server metadata](https://mcp.resolutionleague.com/.well-known/oauth-authorization-server).
+Use a connector that supports the issuer's refresh grant and stores the latest
+refresh token when the issuer rotates it. Refresh under the existing grant.
+If the issuer rejects it as expired or revoked, obtain fresh user consent for
+the same scopes. App session TTL and the upstream AT Protocol session lifetime
+are independent of the MCP grant.
+
+For live acceptance, authorize a disposable account using `due-actions:read`.
+Record only the advertised access duration, grant policy and pass/fail results.
+Let the access token expire and confirm the client refreshes and can call
+`get_my_due_actions` again with the same scope. Confirm that a write tool
+remains unavailable, revoke the disposable grant and check that renewal fails.
+Check the intended app logout behavior separately, then reconnect with user
+consent. Review the MCP issuer's deployed policy for refresh inactivity and
+absolute grant limits. Public metadata advertises grant support but omits those
+durations.

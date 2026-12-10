@@ -14,7 +14,7 @@
     "test:db": "tsx scripts/db-test.ts",
     "test:app": "tsx scripts/app-test.ts",
     "test:records": "tsx scripts/records-test.ts",
-    "test": "npm run smoke && npm run test:auth && npm run test:rounds && npm run test:db && npm run test:app && npm run test:records && npm run test:leagues && npm run test:goals && npm run test:routes && npm run test:awards && npm run test:annual",
+    "test": "npm run smoke && npm run test:auth && npm run test:rounds && npm run test:db && npm run test:app && npm run test:records && npm run test:leagues && npm run test:goals && npm run test:routes && npm run test:awards && npm run test:annual && tsx scripts/group-directory-test.ts",
     "dev:real": "wrangler dev --var AUTH_MODE:atproto",
     "db:migrate:local": "wrangler d1 migrations apply resolution-league-dev --local",
     "test:leagues": "tsx scripts/leagues-test.ts",

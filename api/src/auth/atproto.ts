@@ -54,13 +54,13 @@ const sha = (name: string) => ({ sha256: 'SHA-256', sha384: 'SHA-384', sha512: '
 
 export function createAtproto(
   origin: string,
-  { key, stores = memoryStores }: { key?: JoseKey; stores?: StoreFactory } = {},
+  { key, stores = memoryStores, scope = SCOPE }: { key?: JoseKey; stores?: StoreFactory; scope?: string } = {},
 ): AtprotoAuth {
   const callbackUrl = origin + '/auth/callback';
   const local = origin.startsWith('http:');
   const clientMetadata = {
     client_id: local
-      ? 'http://localhost?' + new URLSearchParams({ redirect_uri: callbackUrl, scope: SCOPE })
+      ? 'http://localhost?' + new URLSearchParams({ redirect_uri: callbackUrl, scope })
       : origin + '/oauth-client-metadata.json',
     ...(local ? {} : { client_name: 'Resolution League', client_uri: origin }),
     redirect_uris: [callbackUrl] as [string],
@@ -71,7 +71,7 @@ export function createAtproto(
       ? { token_endpoint_auth_method: 'private_key_jwt' as const, token_endpoint_auth_signing_alg: 'ES256', jwks_uri: origin + '/oauth/jwks.json' }
       : { token_endpoint_auth_method: 'none' as const }),
     dpop_bound_access_tokens: true,
-    scope: SCOPE,
+    scope,
   };
 
   const state = stores<any>('pds-state', 10 * 60_000);
@@ -109,7 +109,7 @@ export function createAtproto(
     ...(key && { jwks: oauth.jwks }),
     authorize(actor, appState) {
       if (!isValidDid(actor) && !isValidHandle(actor.toLowerCase())) throw new Error('Enter an AT Protocol handle or DID.');
-      return oauth.authorize(actor, { scope: SCOPE, state: appState, signal: AbortSignal.timeout(15000) });
+      return oauth.authorize(actor, { scope, state: appState, signal: AbortSignal.timeout(15000) });
     },
     async peekState(params) {
       const id = params.get('state');
