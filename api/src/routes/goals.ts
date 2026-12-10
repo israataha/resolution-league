@@ -106,7 +106,7 @@ export function goalsRoutes(deps: AppDeps) {
     const content = typeof b.text === 'string' ? b.text.trim() : fail(400, 'invalid_request', 'Invalid text.');
     if (!fitsRecordText(content, checkinFields.text)) fail(400, 'invalid_request', 'Check-in text exceeds the length limit.');
     const mood = b.mood === undefined ? undefined : choice(b.mood, moods, 'mood');
-    const period = leagueId ? 'weekly' : choice(b.period, ['monthly', 'quarterly'] as const, 'period');
+    const period = leagueId ? 'weekly' : choice(b.period, ['weekly', 'monthly', 'quarterly'] as const, 'period');
     if (leagueId && !mood) fail(400, 'invalid_request', 'mood is required.');
     const links = b.links ?? [];
     if (!Array.isArray(links) || links.length > checkinFields.links.maxLength || links.some(link => { if (typeof link !== 'string' || link.length > 2048 || !isValidUri(link)) return true; try { return !['http:', 'https:'].includes(new URL(link).protocol); } catch { return true; } })) fail(400, 'invalid_request', 'links must be up to ten http or https URLs.');

@@ -69,6 +69,14 @@ assert.equal((await json(`/goals/${privateGoal.body.id}`, bob.headers)).status, 
 assert.equal((await json('/me/goals', alice.headers, { period: 'weekly', text: 'Leaky parent', private: false, leagueId, parentId: privateGoal.body.id })).status, 400);
 assert.equal((await json('/me/checkins', alice.headers, { period: 'monthly', goalId: privateGoal.body.id, text: 'Good month' })).status, 201);
 assert.equal((await json('/me/checkins', bob.headers, { period: 'monthly', goalId: privateGoal.body.id, text: 'Steal' })).status, 404);
+const blog = await json('/me/goals', alice.headers, { period: 'weekly', private: true, text: 'Write a blog post' });
+const reflection = { period: 'weekly', goalId: blog.body.id, text: 'Published my post' };
+const saved = await json('/me/checkins', alice.headers, reflection);
+assert.equal(saved.status, 201, JSON.stringify(saved.body));
+assert.equal(pds.records.get(saved.body.uri)!.value.league, undefined);
+assert.equal((await json('/me/checkins', bob.headers, reflection)).status, 404);
+assert.equal((await json('/me/checkins', alice.headers, { ...reflection, goalId: goal.body.id })).status, 400);
+assert.equal((await json('/goals/' + blog.body.id)).body.checkins[0].text, reflection.text);
 // Exercise both byte and grapheme limits, including edits that replace a current goal.
 const cluster = 'a' + '\u0301'.repeat(5); // One grapheme, eleven UTF-8 bytes.
 const goalInput = { period: 'annual', private: true };

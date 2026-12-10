@@ -337,12 +337,12 @@ export interface WeeklyCheckinFields {
 }
 
 /**
- * POST /me/checkins  (monthly or quarterly; private, never voted on)
+ * POST /me/checkins  (weekly, monthly or quarterly; private, never voted on)
  * multipart/form-data: period, goalId, text, links, images
  * -> Checkin
  */
 export interface PrivateCheckinFields {
-  period: 'monthly' | 'quarterly';
+  period: 'weekly' | 'monthly' | 'quarterly';
   goalId: string;
   mood?: Mood;
   text: string;

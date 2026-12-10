@@ -641,9 +641,9 @@ app.post('/me/checkins', async (c) => {
   const me = viewer(c)!;
   const { fields, imageCount } = await readCheckinForm(c);
   const period = fields.period as C.PrivateCheckinFields['period'];
-  if (period !== 'monthly' && period !== 'quarterly') return err(c, 400, 'invalid_request', 'period must be monthly or quarterly');
+  if (!['weekly', 'monthly', 'quarterly'].includes(period)) return err(c, 400, 'invalid_request', 'Invalid private check-in period.');
   const g = D.goals.find((x) => x.id === fields.goalId && x.owner === me);
-  if (!g) return err(c, 400, 'invalid_request', 'goalId must be one of your goals');
+  if (!g || g.leagueId || g.endsAt || g.period !== period) return err(c, 400, 'invalid_request', 'Choose your current private goal for this period.');
   const proof = checkinProof(fields, imageCount);
   if (!proof) return err(c, 400, 'invalid_request', 'Add text, a link, or a photo.');
   const x: D.MockCheckin = {
