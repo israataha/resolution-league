@@ -1,0 +1,4 @@
+{
+  "extends": "../tsconfig.json",
+  "include": ["functions", "server", "test.ts"]
+}

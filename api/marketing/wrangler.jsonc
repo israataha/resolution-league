@@ -1,0 +1,11 @@
+{
+  "name": "resolution-league-marketing",
+  "pages_build_output_dir": "./public",
+  "compatibility_date": "2026-12-01",
+  "compatibility_flags": ["nodejs_compat", "fetch_redirect_error"],
+  "d1_databases": [{
+    "binding": "WAITLIST",
+    "database_name": "resolution-league-marketing-waitlist",
+    "database_id": "1dfba1d7-3ca4-4a43-a633-3f22ded9f07c"
+  }]
+}

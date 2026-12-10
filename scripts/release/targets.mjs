@@ -5,7 +5,7 @@ const [base, head] = process.argv.slice(2);
 const manual = process.env.GITHUB_EVENT_NAME === 'workflow_dispatch';
 const paths = manual ? [] : execFileSync('git', ['diff', '--no-renames', '--name-only', '-z', base, head], {encoding:'utf8'}).split('\0');
 const workflow = paths.includes('.github/workflows/api.yml') || paths.includes('scripts/release/targets.mjs');
-const api = manual || workflow || paths.some(path => path.startsWith('api/'));
+const api = manual || workflow || paths.some(path => path.startsWith('api/') && !path.startsWith('api/marketing/'));
 const web = manual || workflow || paths.some(path =>
   /^(src|assets|public|scripts\/release)\//.test(path) ||
   /^(package(-lock)?\.json|app\.json|app\.config\..+|metro\.config\..+|babel\.config\..+|tsconfig\.json|wrangler\.web\.json)$/.test(path) ||

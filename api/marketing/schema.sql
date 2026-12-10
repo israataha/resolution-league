@@ -1,0 +1,11 @@
+CREATE TABLE IF NOT EXISTS waitlist (
+  did TEXT PRIMARY KEY NOT NULL,
+  joined_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+CREATE TABLE IF NOT EXISTS pending_login (
+  state TEXT PRIMARY KEY NOT NULL,
+  browser TEXT NOT NULL,
+  payload TEXT NOT NULL,
+  expires INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS pending_expiry ON pending_login(expires);
