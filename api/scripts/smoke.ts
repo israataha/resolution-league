@@ -113,7 +113,8 @@ const g = await call('POST', '/me/goals', { period: 'weekly', text: 'Read 120 pa
 expect('POST /me/goals supersedes the old weekly goal', g.status === 201 && g.json.supersedes === 'g2', g.json);
 const gd = await call('GET', '/goals/g5');
 expect('GET /goals/:id has history', gd.json.history.length === 1 && gd.json.history[0].id === 'g5a', gd.json);
-const pc = await call('POST', '/me/checkins', { period: 'monthly', goalId: 'g3', text: 'Halfway to the 10K' });
+const personalMonth = await call('POST', '/me/goals', { period: 'monthly', private: true, text: 'Run a 10K' });
+const pc = await call('POST', '/me/checkins', { period: 'monthly', goalId: personalMonth.json.id, text: 'Halfway to the 10K' });
 expect('POST /me/checkins (private monthly)', pc.status === 201 && !pc.json.leagueId, pc.json);
 
 const inv = await call('GET', '/invites/sunrise-sam', undefined, {});
@@ -195,7 +196,7 @@ expect('round detail reflects custom schedule', w1b.json.votingClosesAt === sche
 expect('schedule outside the round week is 400', (await call('PUT', '/leagues/writers27/rounds/1/schedule', { ...sched, checkinDueAt: new Date(start + 9 * day).toISOString() })).status === 400);
 expect('schedule voting before check-in is 400', (await call('PUT', '/leagues/writers27/rounds/1/schedule', { checkinDueAt: sched.votingClosesAt, votingClosesAt: sched.checkinDueAt })).status === 400);
 expect('PUT round schedule as non-admin is 403', (await call('PUT', '/leagues/reading/rounds/3/schedule', sched)).status === 403);
-const mockPhoto = await call('POST', '/me/checkins', { period: 'monthly', goalId: 'g3', text: '', mockImageCount: 1 });
+const mockPhoto = await call('POST', '/me/checkins', { period: 'monthly', goalId: personalMonth.json.id, text: '', mockImageCount: 1 });
 expect('Offline JSON photo proof retains an image', mockPhoto.status === 201 && mockPhoto.json.images.length === 1, mockPhoto.json);
 const img = await app.request('/mock-images/1.svg');
 expect('sample image', img.status === 200);

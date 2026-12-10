@@ -165,7 +165,7 @@ export function checkinToRecord(
   return {
     $type: COLLECTIONS.checkin,
     period,
-    ...(period === 'weekly' && o.space ? { league: o.space } : {}),
+    ...(period === 'weekly' && o.round && o.space ? { league: o.space } : {}),
     ...(period === 'weekly' && o.round ? { round: o.round } : {}),
     goal: o.goal,
     ...(fields.mood ? { mood: fields.mood } : {}),

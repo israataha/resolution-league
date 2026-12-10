@@ -1,11 +1,12 @@
-import { useQuery } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useLocalSearchParams } from 'expo-router';
-import { StyleSheet, View } from 'react-native';
+import { useState } from 'react';
+import { StyleSheet, TextInput, View } from 'react-native';
 
 import { api } from '@/api/client';
 import { Icon } from '@/components/icons/Icon';
 import { ProofImage } from '@/components/ProofImage';
-import { Card, Pill } from '@/components/ui/primitives';
+import { Button, Card, inputStyle, Pill } from '@/components/ui/primitives';
 import { EmptyState, ErrorState, LoadingState, Screen, ScreenHeader } from '@/components/ui/Screen';
 import { Body, Heading, Label } from '@/components/ui/Text';
 import { monthDay, periodLabel } from '@/lib/format';
@@ -47,6 +48,7 @@ export default function GoalScreen() {
       <Heading accessibilityRole="header" style={{ marginTop: 8 }}>
         Check-ins
       </Heading>
+      {goal.private && goal.isCurrent && goal.period === 'weekly' && <WeeklyCheckin key={id} id={id} />}
       {checkins.length === 0 ? (
         <EmptyState art="none" icon="check-in" title="No check-ins yet" />
       ) : (
@@ -88,6 +90,34 @@ export default function GoalScreen() {
       ) : null}
     </Screen>
   );
+}
+
+function WeeklyCheckin({ id }: { id: string }) {
+  const cache = useQueryClient();
+  const [editing, setEditing] = useState(false);
+  const [text, setText] = useState('');
+  const save = useMutation({
+    mutationFn: () => {
+      const form = new FormData();
+      form.append('goalId', id);
+      form.append('period', 'weekly');
+      form.append('text', text.trim());
+      return api.privateCheckin(form);
+    },
+    onSuccess: async () => {
+      setText('');
+      setEditing(false);
+      await cache.invalidateQueries({ queryKey: ['goal', id] });
+    },
+  });
+  if (!editing) return <Button title="Check in on this goal" onPress={() => { save.reset(); setEditing(true); }} />;
+  return <Card style={styles.card}>
+    <Body weight="bold">How did your week go?</Body>
+    <TextInput accessibilityLabel="Weekly reflection" multiline style={inputStyle} value={text} onChangeText={setText} editable={!save.isPending} />
+    {save.error && <Body accessibilityRole="alert">{save.error.message}</Body>}
+    <Button title="Save private check-in" loading={save.isPending} disabled={!text.trim() || save.isPending} onPress={() => save.mutate()} />
+    <Button title="Cancel" variant="secondary" disabled={save.isPending} onPress={() => setEditing(false)} />
+  </Card>;
 }
 
 const styles = StyleSheet.create({

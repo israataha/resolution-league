@@ -153,9 +153,9 @@ export async function checkedInRounds(db: Db, leagueId: string, authorDid: strin
 export const listGoalCheckins = (db: Db, goalId: string, viewerDid: string) =>
   checkinsWhere(db, viewerDid, `c.goal_id = ? ORDER BY c.created_at DESC, c.id`, goalId);
 
-/** The person's private monthly/quarterly check-ins, newest first. */
-export const listPrivateCheckins = (db: Db, authorDid: string, period?: 'monthly' | 'quarterly') =>
-  checkinsWhere(db, authorDid, `c.author_did = ?1 AND c.period <> 'weekly' AND (?2 IS NULL OR c.period = ?2) ORDER BY c.created_at DESC, c.id`, authorDid, period ?? null);
+/** The person's private check-ins, newest first. */
+export const listPrivateCheckins = (db: Db, authorDid: string, period?: 'weekly' | 'monthly' | 'quarterly') =>
+  checkinsWhere(db, authorDid, `c.author_did = ?1 AND c.league_id IS NULL AND (?2 IS NULL OR c.period = ?2) ORDER BY c.created_at DESC, c.id`, authorDid, period ?? null);
 
 // ---------- awards ----------
 
