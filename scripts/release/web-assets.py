@@ -4,6 +4,7 @@ import json
 import re
 import subprocess
 import sys
+import time
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from urllib.parse import quote
@@ -20,12 +21,17 @@ def digest(data):
     return hashlib.sha256(data).hexdigest()
 
 if sys.argv[1:] == ['verify']:
-    for name in ['index.html', manifest, 'desktop.css']:
-        if fetch('sign-in' if name == 'index.html' else name) != (root / name).read_bytes():
-            raise SystemExit(f'Live release mismatch: {name}')
+    paths = {'sign-in': 'index.html', manifest: manifest, 'desktop.css': 'desktop.css'}
     for path in re.findall(r'<script[^>]+src="(/_expo/[^"]+)"', (root / 'index.html').read_text()):
-        if fetch(path[1:]) != (root / path[1:]).read_bytes():
-            raise SystemExit(f'Live bundle mismatch: {path}')
+        paths[path[1:]] = path[1:]
+    for remote, local in paths.items():
+        expected = (root / local).read_bytes()
+        for attempt in range(7):
+            if fetch(remote) == expected:
+                break
+            if attempt == 6:
+                raise SystemExit(f'Live release mismatch: {local}')
+            time.sleep(5)
     sys.exit(0)
 
 raw = fetch(manifest)
