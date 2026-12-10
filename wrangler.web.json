@@ -1,0 +1,17 @@
+{
+  "name": "resolution-league-web",
+  "compatibility_date": "2026-12-01",
+  "workers_dev": false,
+  "preview_urls": false,
+  "routes": [
+    {
+      "pattern": "app.resolutionleague.com",
+      "custom_domain": true
+    }
+  ],
+  "assets": {
+    "directory": "./dist",
+    "not_found_handling": "single-page-application"
+  },
+  "account_id": "adf874842159d9b3330e115c709d28fd"
+}
