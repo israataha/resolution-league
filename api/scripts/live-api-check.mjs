@@ -1,10 +1,9 @@
 // Persistent demo setup and end-to-end check against the deployed real API.
 // Run from api/: API_URL=https://api.resolutionleague.com node scripts/live-api-check.mjs --confirm-demo-writes
-// Uses only the public throwaway fixtures from src/constants/demoAccounts.ts. Tokens/passwords stay in memory.
+// Supply the five throwaway account passwords at runtime as RL_QA_<NAME>_PASSWORD.
 // Creates a league, goals, photo check-ins, ballots and an award; intentionally leaves them for the demo.
 // Does not delete anything. Every failure is reported as a fixed stage/status, never response HTML or redirects.
 import { Buffer } from 'node:buffer';
-import { readFileSync } from 'node:fs';
 import { setTimeout as sleep } from 'node:timers/promises';
 
 class LiveCheckError extends Error {}
@@ -42,12 +41,10 @@ async function step(name, fn) {
   console.log(`ok: ${name}`);
 }
 function fixtures() {
-  const source = readFileSync(new URL('../../src/constants/demoAccounts.ts', import.meta.url), 'utf8');
-  const rows = [...source.matchAll(/\{\s*name:\s*'([^']+)',\s*handle:\s*'([^']+)',\s*password:\s*'([^']*)'\s*\}/g)];
   return ['Brittany', 'Israa', 'Carter', 'Joshua', 'Devyn'].map(name => {
-    const row = rows.find(match => match[1] === name);
-    check(row?.[2] && row?.[3], `Missing public demo fixture for ${name}`);
-    return { name, handle: row[2], password: row[3] };
+    const password = process.env[`RL_QA_${name.toUpperCase()}_PASSWORD`];
+    check(password, `Missing QA password for ${name}`);
+    return { name, handle: `${name.toLowerCase()}-demo.crate.social`, password };
   });
 }
 function hidden(html, name) {

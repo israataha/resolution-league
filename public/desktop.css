@@ -73,10 +73,6 @@
 .rl-rail .rl-standing,.rl-rail .rl-round{display:flex;align-items:center;gap:8px;padding:10px 0;border-bottom:1px solid #e9e3da;font:14px DMSans_500Medium,sans-serif}
 .rl-standing b:last-child,.rl-round span{margin-left:auto}
 @media(max-width:1080px){.rl-league-columns{grid-template-columns:1fr}}
-.rl-demo-accounts {margin-top:16px;font:13px DMSans_500Medium,sans-serif;color:#6b6470}
-.rl-demo-accounts summary {cursor:pointer}
-.rl-demo-accounts>div{display:flex;gap:6px;flex-wrap:wrap;margin:8px 0}
-.rl-demo-accounts button{font-size:13px;margin:0;background:#fff9f3;color:#2b2633;border:1px solid #e9e3da;padding:5px 10px}
 
 #league-search:focus-within { outline: 2px solid #416889; outline-offset: 2px; }
 #league-search input:focus { outline: none; }
