@@ -6,7 +6,7 @@
 
 As of December 9, 2026, production is live at `https://api.resolutionleague.com`. Its deployment verifier passed all checks, and a five-account production rehearsal completed real OAuth, league creation/joining, goals, photo privacy, votes, tied winners, standings and an award with a private copy. The retained production demo league is `4zxg5lao6446`, using Brittany, Israa, Carter and Joshua as members and Devyn for outsider privacy checks. The same rehearsal also passed on staging; its retained demo league is `cp3yafmiciyj`.
 
-Production is the sole target for subsequent releases. Existing staging resources and the verified demo data stay idle; no teardown or billing changes are needed. CI tests pull requests and deploys production only on explicit workflow dispatch.
+Production is the sole target for subsequent releases. Existing staging resources and the verified demo data stay idle; no teardown or billing changes are needed. CI tests relevant pull requests and deploys changed services when they reach main.
 
 ## Provisioned prerequisites
 
@@ -76,11 +76,11 @@ Photos require the normal session Bearer header when loading `/blobs/:checkinId/
 
 ## GitHub Actions
 
-`.github/workflows/api.yml` runs API typechecking and the full test suite on relevant PRs. Pushes to `main` deploy staging; manual dispatch deploys production through the repository's `production` environment. Configure required reviewers on that environment if an approval gate is desired.
+Pull requests validate affected services. After a merge to main, API changes run API tests, migrate production D1, deploy the API Worker and verify it. Web changes run typecheck, lint and a production Expo export, retain hashed assets for open tabs, deploy the web Worker and verify the public files. Shared API modules consumed by the web app trigger both. When both change, web waits for API verification. Manual dispatch on main releases both services.
 
-Configure GitHub secrets `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` for the account above, with Worker deployment and D1 migration permissions. Set `STAGING_ORIGIN=https://api-staging.resolutionleague.com` and `PRODUCTION_ORIGIN=https://api.resolutionleague.com` as repository/environment variables. Worker signing secrets stay in Cloudflare and are not modified by CI.
+A repository administrator must configure the GitHub Actions secret `CLOUDFLARE_API_TOKEN` at repository level or on the production environment. Use a Cloudflare deployment token scoped to the Resolution League account and zone with Workers deployment, custom-domain and production D1 migration permissions. Account IDs and origins are supplied by the checked-in configurations. Optional required reviewers on the GitHub production environment pause releases for approval. Worker signing secrets stay in Cloudflare.
 
-Each deployment action executes remote D1 migrations first, then deploys the Worker, then runs the deployment verifier. Add schema changes as new migration files; never edit a previously applied migration. Prefer additive migrations that remain compatible with the previously deployed Worker, since requests can still reach it while the migration is applied.
+The API deployment executes remote D1 migrations first, then deploys the Worker, then runs the deployment verifier. Add schema changes as new migration files; never edit a previously applied migration. Prefer additive migrations that remain compatible with the previously deployed Worker, since requests can still reach it while the migration is applied.
 
 ## Key rotation
 
