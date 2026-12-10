@@ -1,6 +1,6 @@
 import { useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
-import { TextInput } from 'react-native';
+import { Platform, StyleSheet, TextInput, View } from 'react-native';
 
 import { validLeagueName } from '../../../../api/src/league-name';
 import type { LeagueDetail } from '@/api/contract';
@@ -33,20 +33,20 @@ function AdminSettings({ league }: { league: LeagueDetail }) {
   const valid = validLeagueName(name);
 
   return (
-    <>
-      <Card style={{ gap: 12 }}>
+    <View style={styles.form}>
+      <Card style={styles.card}>
         <Heading accessibilityRole="header">League name</Heading>
         <TextInput accessibilityLabel="League name" value={draft ?? league.name} editable={!rename.isPending}
           style={inputStyle} onChangeText={text => { rename.reset(); setDraft(text); }} />
         {!valid && <Body accessibilityLiveRegion="polite">Enter a name between 1 and 80 characters.</Body>}
         {rename.error && <Body accessibilityRole="alert" color={brand.deepCoral}>{rename.error.message}</Body>}
         {rename.isSuccess && <Body accessibilityLiveRegion="polite">League name saved.</Body>}
-        <Button title="Save name" loading={rename.isPending} disabled={!valid || name === league.name}
+        <Button style={styles.save} title="Save name" loading={rename.isPending} disabled={!valid || name === league.name}
           onPress={() => rename.mutate({ id: league.id, name }, { onSuccess: () => setDraft(null) })} />
       </Card>
       {league.mode === 'theme' && <TargetSettings league={league} />}
-      <DeleteLeagueControl league={league} />
-    </>
+      <View style={styles.deletion}><DeleteLeagueControl league={league} /></View>
+    </View>
   );
 }
 
@@ -55,14 +55,22 @@ function TargetSettings({ league }: { league: LeagueDetail }) {
   const [draft, setDraft] = useState<string | null>(null);
   const target = draft ?? league.sharedGoal ?? '';
   const valid = validLeagueTarget(target);
-  return <Card style={{ gap: 12 }}>
+  return <Card style={styles.card}>
     <Heading accessibilityRole="header">League target</Heading>
     <TextInput accessibilityLabel="League target" style={inputStyle} value={target} editable={!update.isPending}
       multiline onChangeText={value => { update.reset(); setDraft(value); }} />
     {!valid && <Body accessibilityLiveRegion="polite">Enter a target of up to 300 characters.</Body>}
     {update.error && <Body accessibilityRole="alert" color={brand.deepCoral}>{update.error.message}</Body>}
     {update.isSuccess && <Body accessibilityLiveRegion="polite">League target saved.</Body>}
-    <Button title="Save league target" loading={update.isPending} disabled={!valid || target.trim() === league.sharedGoal}
+    <Button style={styles.save} title="Save league target" loading={update.isPending} disabled={!valid || target.trim() === league.sharedGoal}
       onPress={() => update.mutate({ id: league.id, sharedGoal: target.trim() }, { onSuccess: () => setDraft(null) })} />
   </Card>;
 }
+
+
+const styles = StyleSheet.create({
+  form: { width: '100%', maxWidth: 680, gap: 16 },
+  card: { padding: Platform.OS === 'web' ? 20 : 16, gap: 12 },
+  save: Platform.select({ web: { alignSelf: 'flex-end' }, default: {} }),
+  deletion: { marginTop: 4, paddingTop: 16, borderTopWidth: 1, borderTopColor: brand.stone },
+});
