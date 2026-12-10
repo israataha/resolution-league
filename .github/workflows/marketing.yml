@@ -1,0 +1,60 @@
+name: Marketing site
+on:
+  pull_request:
+    branches: [main]
+    paths: ['api/marketing/**', 'api/package*.json', '.github/workflows/marketing.yml']
+  push:
+    branches: [main]
+    paths: ['api/marketing/**', 'api/package*.json', '.github/workflows/marketing.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: api/marketing
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: api/package-lock.json
+      - run: npm ci --prefix ..
+      - run: ../node_modules/.bin/tsc -p .
+      - run: ../node_modules/.bin/tsx test.ts
+      - run: ../node_modules/.bin/wrangler pages functions build --outdir /tmp/marketing-build
+
+  deploy:
+    needs: validate
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    environment: production
+    concurrency:
+      group: marketing-production
+      queue: max
+    defaults:
+      run:
+        working-directory: api/marketing
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: api/package-lock.json
+      - run: npm ci --prefix ..
+      - name: Publish Pages assets and functions
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: adf874842159d9b3330e115c709d28fd
+        run: ../node_modules/.bin/wrangler pages deploy public --project-name resolution-league-marketing --branch main
+      - name: Verify live favicon and waitlist discovery
+        run: |
+          curl -fsS --retry 5 --retry-all-errors https://resolutionleague.com/favicon.png -o /tmp/live-favicon.png
+          cmp public/favicon.png /tmp/live-favicon.png
+          curl -fsS https://resolutionleague.com/waitlist/client-metadata.json | jq -e '.client_id | endswith("/waitlist/client-metadata.json")'

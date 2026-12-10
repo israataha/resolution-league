@@ -116,3 +116,5 @@ Rollback swaps the code and keeps Durable Object and D1 data. D1 migrations are 
 ## What costs money
 
 Workers Free supports SQLite-backed Durable Objects within free quotas; exceeding free limits causes requests to fail. Workers Paid starts at 5 USD/month, with usage charges beyond included allowances. No plan upgrade was performed for this setup. Review current [Workers pricing](https://developers.cloudflare.com/workers/platform/pricing/), [Durable Objects pricing](https://developers.cloudflare.com/durable-objects/platform/pricing/) and [D1 pricing](https://developers.cloudflare.com/d1/platform/pricing/) before changing plans or increasing usage.
+
+Marketing changes under `api/marketing/` publish through the Marketing site workflow to the existing `resolution-league-marketing` Pages project. It deploys the public assets, invite and waitlist Functions, and existing WAITLIST binding together. The shared deployment token also needs Cloudflare Pages Edit on the project account. To retry only marketing after configuring the repository Actions secret, run the Marketing site workflow on main.
