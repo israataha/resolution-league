@@ -1,4 +1,5 @@
 import { isValidDid, isValidHandle } from '@atproto/syntax';
+import type { PublicGroup } from './contract';
 import type { PdsSession } from './auth/spaces';
 
 const method = 'org.atgrp.internal.getActorGroups';
@@ -49,7 +50,30 @@ export async function memberGroups(host: GroupHost, did: string, pds: PdsSession
   return [...groups.values()];
 }
 
-export async function searchPublicGroups(host: GroupHost, query: string, request = fetch) {
+type GroupProfile = Pick<PublicGroup, 'did' | 'handle' | 'displayName' | 'avatar'>;
+
+async function publicProfiles(ids: string[], request: typeof fetch, signal: AbortSignal) {
+  const profiles = new Map<string, GroupProfile>();
+  await Promise.all(Array.from({ length: Math.ceil(ids.length / 25) }, async (_, batch) => {
+    const group = ids.slice(batch * 25, (batch + 1) * 25);
+    const url = new URL('https://public.api.bsky.app/xrpc/app.bsky.actor.getProfiles');
+    for (const did of group) url.searchParams.append('actors', did);
+    try {
+      const response = await request(url, { redirect: 'error', signal });
+      if (!response.ok) return;
+      const data = await response.json() as { profiles?: GroupProfile[] };
+      if (!Array.isArray(data.profiles)) return;
+      for (const profile of data.profiles) {
+        if (group.includes(profile.did) && isValidHandle(profile.handle)) profiles.set(profile.did, profile);
+      }
+    } catch {
+      // Profile enrichment is optional. The Group Host remains authoritative.
+    }
+  }));
+  return profiles;
+}
+
+export async function searchPublicGroups(host: GroupHost, query: string, request = fetch): Promise<PublicGroup[]> {
   const signal = AbortSignal.timeout(8000);
   const rpc = (method: string, params: Record<string, string>) => {
     const url = new URL('/xrpc/' + method, host.origin);
@@ -57,17 +81,34 @@ export async function searchPublicGroups(host: GroupHost, query: string, request
     return request(url, { redirect: 'error', signal });
   };
   const limit = query ? 12 : 6;
-  const response = query
-    ? await rpc('org.atgrp.internal.searchActors', { q: query, limit: String(limit) })
-    : await rpc('com.atproto.sync.listRepos', { limit: String(limit) });
-  if (!response.ok) throw new Error('Group directory unavailable.');
-  const { actors, repos } = await response.json() as {
-    actors?: { did: string }[];
-    repos?: { did: string; active?: boolean }[];
+  const repoLimit = query ? 100 : limit;
+  const hostedProfiles = async () => {
+    const reply = await rpc('com.atproto.sync.listRepos', { limit: String(repoLimit) });
+    if (!reply.ok) throw new Error('Group directory unavailable.');
+    const { repos } = await reply.json() as { repos: { did: string; active?: boolean }[] };
+    if (!Array.isArray(repos)) throw new Error('Invalid Group Host directory response.');
+    const ids = [...new Set(repos.slice(0, repoLimit).filter(repo => repo.active !== false).map(repo => repo.did).filter(isValidDid))];
+    return { ids, profiles: await publicProfiles(ids, request, AbortSignal.timeout(3000)) };
   };
-  const candidates = query ? actors : repos?.filter(repo => repo.active !== false);
-  if (!Array.isArray(candidates)) throw new Error('Invalid Group Host directory response.');
-  const ids = [...new Set(candidates.slice(0, limit).map(candidate => candidate.did).filter(isValidDid))];
+  const actorMatches = async () => {
+    const reply = await rpc('org.atgrp.internal.searchActors', { q: query, limit: String(limit) });
+    if (!reply.ok) throw new Error('Group search unavailable.');
+    const { actors } = await reply.json() as { actors: { did: string }[] };
+    if (!Array.isArray(actors)) throw new Error('Invalid Group Host search response.');
+    return actors.slice(0, limit).map(actor => actor.did).filter(isValidDid);
+  };
+
+  const [hosted, actors] = query ? await Promise.all([
+    hostedProfiles().catch(() => ({ ids: [], profiles: new Map<string, GroupProfile>() })),
+    actorMatches(),
+  ]) : [await hostedProfiles(), []];
+  const term = query.toLowerCase();
+  const hostedMatches = query ? hosted.ids.filter(did => {
+    const profile = hosted.profiles.get(did);
+    return profile && (profile.handle.toLowerCase().startsWith(term) ||
+      (typeof profile.displayName === 'string' && profile.displayName.toLowerCase().includes(term)));
+  }) : hosted.ids;
+  const ids = [...new Set([...hostedMatches, ...actors])].slice(0, limit);
   const matches = await Promise.all(ids.map(async did => {
     const reply = await rpc('org.atgrp.internal.getGroup', { group: did });
     const body = await reply.json() as { error?: string; group?: { did: string; handle: string; deactivated?: boolean } };
@@ -80,5 +121,12 @@ export async function searchPublicGroups(host: GroupHost, query: string, request
       return { did, handle: group.handle, url: new URL('/g/' + group.handle, host.origin).href };
     }
   }));
-  return matches.filter(group => group !== undefined);
+  const groups = matches.filter(group => group !== undefined);
+  const extraProfiles = await publicProfiles(groups.filter(group => !hosted.profiles.has(group.did)).map(group => group.did), request, AbortSignal.timeout(3000));
+  return groups.map(group => {
+    const profile = hosted.profiles.get(group.did) ?? extraProfiles.get(group.did);
+    const displayName = typeof profile?.displayName === 'string' ? profile.displayName.trim().slice(0, 160) : '';
+    const avatar = typeof profile?.avatar === 'string' && profile.avatar.startsWith('https://cdn.bsky.app/') ? profile.avatar : undefined;
+    return { ...group, ...(displayName && { displayName }), ...(avatar && { avatar }) };
+  });
 }

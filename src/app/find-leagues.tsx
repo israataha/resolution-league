@@ -6,9 +6,10 @@ import type { Duration } from '@/api/contract';
 import { useOpenLeagues, usePublicGroups } from '@/api/hooks';
 import { Icon } from '@/components/icons/Icon';
 import { OpenLeagueCard } from '@/components/LeagueRows';
-import { Button, inputStyle, Segmented } from '@/components/ui/primitives';
+import { Avatar } from '@/components/ui/Avatar';
+import { Button, Card, inputStyle, Segmented } from '@/components/ui/primitives';
 import { EmptyState, ErrorState, LoadingState, Screen, ScreenHeader } from '@/components/ui/Screen';
-import { Label } from '@/components/ui/Text';
+import { Body, Heading, Label } from '@/components/ui/Text';
 import { useDebounced } from '@/lib/useDebounced';
 
 type Filter = 'all' | Duration;
@@ -54,7 +55,20 @@ export default function FindLeaguesScreen() {
             message={groupQuery ? 'Try a more specific group handle.' : 'Search by group handle.'}
           />
         ) :
-        groups.data.map(group => <Link key={group.did} href={group.url as `https://${string}`} style={styles.groupLink}>View @{group.handle} ↗</Link>)
+        groups.data.map(group => (
+          <Card key={group.did} style={styles.groupCard}>
+            <View style={styles.groupIdentity}>
+              <Avatar key={group.avatar ?? group.did} actor={group} size={48} />
+              <View style={styles.groupText}>
+                <Heading size={18}>{group.displayName || group.handle}</Heading>
+                {group.displayName && <Body muted size={13}>@{group.handle}</Body>}
+              </View>
+            </View>
+            <Link href={group.url as `https://${string}`} accessibilityLabel={`Open ${group.displayName || group.handle} on Grain`} style={styles.groupLink}>
+              View on Grain ↗
+            </Link>
+          </Card>
+        ))
       ) : <>
       <Segmented label="League length" options={filters} value={filter} onChange={setFilter} />
       <Label>Open to anyone</Label>
@@ -74,7 +88,11 @@ export default function FindLeaguesScreen() {
 }
 
 const styles = StyleSheet.create({
-  groupLink: { ...inputStyle, padding: 14, textDecorationLine: 'underline' },
+  groupCard: { gap: 8 },
+  groupIdentity: { alignItems: 'center', flexDirection: 'row', gap: 12 },
+  groupText: { flex: 1, minWidth: 0 },
+  groupLink: { alignSelf: 'flex-start', minHeight: 44, paddingVertical: 12, textDecorationLine: 'underline', color: inputStyle.color, fontFamily: inputStyle.fontFamily },
+
   search: { ...inputStyle, flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 14 },
   searchInput: { flex: 1, fontFamily: inputStyle.fontFamily, fontSize: 16, color: inputStyle.color, minHeight: 48 },
 });

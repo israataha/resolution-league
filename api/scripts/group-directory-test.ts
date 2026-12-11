@@ -33,10 +33,12 @@ assert.deepEqual(await (await app.app.request('/me/groups', {headers})).json(), 
 console.log('Group directory authentication, pagination, isolation, outage and disabled configuration passed.');
 
 const readers = { did: 'did:web:readers.test', handle: 'readers.test' };
+const profile = { ...readers, displayName: 'Readers Club', avatar: 'https://cdn.bsky.app/img/avatar/plain/readers' };
+const expectedGroup = { ...profile, url: 'https://host.test/g/readers.test' };
 app.deps.searchGroups = q => searchPublicGroups(host, q, async input => {
   const url = new URL(String(input));
   if (url.pathname.endsWith('listRepos')) {
-    assert.equal(url.searchParams.get('limit'), '6');
+    assert.ok(['6', '100'].includes(url.searchParams.get('limit') ?? ''));
     return Response.json({ repos: [
       { did: readers.did, active: true },
       { did, active: true },
@@ -44,14 +46,15 @@ app.deps.searchGroups = q => searchPublicGroups(host, q, async input => {
     ] });
   }
   assert.notEqual(url.searchParams.get('group'), 'did:web:inactive.test');
-  if (url.pathname.endsWith('searchActors')) return Response.json({ actors: [readers, readers, { did }] });
+  if (url.pathname.endsWith('getProfiles')) return Response.json({ profiles: [profile] });
+  if (url.pathname.endsWith('searchActors')) return Response.json({ actors: [{ did }] });
   if (url.searchParams.get('group') === readers.did) return Response.json({ group: readers });
   return Response.json({ error: 'GroupNotFound' }, { status: 400 });
 });
 assert.deepEqual(await (await app.app.request('/groups/search?q=read', { headers })).json(),
-  [{ ...readers, url: 'https://host.test/g/readers.test' }]);
+  [expectedGroup]);
 assert.deepEqual(await (await app.app.request('/groups/search', { headers })).json(),
-  [{ ...readers, url: 'https://host.test/g/readers.test' }]);
+  [expectedGroup]);
 assert.equal((await app.app.request('/groups/search?q=r', { headers })).status, 400);
 app.deps.searchGroups = q => searchPublicGroups(host, q, async () => new Response(null, { status: 503 }));
 assert.equal((await app.app.request('/groups/search?q=read', { headers })).status, 503);
