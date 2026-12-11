@@ -33,7 +33,9 @@
         // Real handlers; OAuth signing secret is provisioned per environment.
         "AUTH_MODE": "atproto",
         // Active Cloudflare custom domain; this origin identifies the OAuth client.
-        "APP_ORIGIN": "https://api-staging.resolutionleague.com"
+        "APP_ORIGIN": "https://api-staging.resolutionleague.com",
+        "GROUP_HOST_ORIGIN": "https://groups.grain.social",
+        "GROUP_HOST_AUDIENCE": "did:web:groups.grain.social#atgrp"
       },
       "routes": [{ "pattern": "api-staging.resolutionleague.com", "custom_domain": true }],
       "version_metadata": { "binding": "CF_VERSION" },
@@ -48,7 +50,9 @@
       "vars": {
         "AUTH_MODE": "atproto",
         // This origin identifies the OAuth client; changing it later signs everyone out.
-        "APP_ORIGIN": "https://api.resolutionleague.com"
+        "APP_ORIGIN": "https://api.resolutionleague.com",
+        "GROUP_HOST_ORIGIN": "https://groups.grain.social",
+        "GROUP_HOST_AUDIENCE": "did:web:groups.grain.social#atgrp"
       },
       "routes": [{ "pattern": "api.resolutionleague.com", "custom_domain": true }],
       "version_metadata": { "binding": "CF_VERSION" },
