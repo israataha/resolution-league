@@ -31,7 +31,7 @@ export function buildApp(deps: AppDeps): Hono {
   app.route('/', authRoutes(deps)); // real /auth/*, /me, OAuth metadata
   app.get('/groups/search', async c => {
     const q = c.req.query('q')?.trim() ?? '';
-    if (q.length < 2 || q.length > 256) return c.json({ error: 'invalid_request', message: 'Enter 2 to 256 characters.' }, 400);
+    if (q.length === 1 || q.length > 256) return c.json({ error: 'invalid_request', message: 'Enter 2 to 256 characters.' }, 400);
     try {
       if (!deps.searchGroups) throw new Error('Missing group host.');
       return c.json(await deps.searchGroups(q));

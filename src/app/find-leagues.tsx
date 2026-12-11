@@ -26,9 +26,10 @@ export default function FindLeaguesScreen() {
   const q = useDebounced(text.trim(), 300);
   const open = useOpenLeagues({ q: q || undefined, duration: filter === 'all' ? undefined : filter });
 
-  const groups = usePublicGroups(q, section === 'groups');
+  const groupQuery = q.length >= 2 ? q : '';
+  const groups = usePublicGroups(groupQuery, section === 'groups');
   return (
-    <Screen header={<ScreenHeader title="Find a league" />} onRefresh={section === 'leagues' ? open.refetch : q.length >= 2 ? groups.refetch : undefined}>
+    <Screen header={<ScreenHeader title="Find a league" />} onRefresh={section === 'leagues' ? open.refetch : groups.refetch}>
       <Segmented label="Find" value={section} onChange={setSection} options={[{ value: 'leagues', label: 'Leagues' }, { value: 'groups', label: 'Public groups' }]} />
       <View nativeID="league-search" style={styles.search}>
         <Icon name="search" size={20} />
@@ -45,10 +46,14 @@ export default function FindLeaguesScreen() {
         />
       </View>
       {section === 'groups' ? (
-        q.length < 2 ? <Label>Enter at least two characters of a group handle.</Label> :
         groups.isPending ? <LoadingState /> :
         groups.isError ? <ErrorState error={groups.error} onRetry={groups.refetch} /> :
-        groups.data.length === 0 ? <EmptyState title="No matching groups" message="Try a more specific group handle." /> :
+        groups.data.length === 0 ? (
+          <EmptyState
+            title={groupQuery ? 'No matching groups' : 'No groups to show'}
+            message={groupQuery ? 'Try a more specific group handle.' : 'Search by group handle.'}
+          />
+        ) :
         groups.data.map(group => <Link key={group.did} href={group.url as `https://${string}`} style={styles.groupLink}>View @{group.handle} ↗</Link>)
       ) : <>
       <Segmented label="League length" options={filters} value={filter} onChange={setFilter} />

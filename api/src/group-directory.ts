@@ -52,16 +52,24 @@ export async function memberGroups(host: GroupHost, did: string, pds: PdsSession
 export async function searchPublicGroups(host: GroupHost, query: string, request = fetch) {
   const signal = AbortSignal.timeout(8000);
   const rpc = (method: string, params: Record<string, string>) => {
-    const url = new URL('/xrpc/org.atgrp.internal.' + method, host.origin);
+    const url = new URL('/xrpc/' + method, host.origin);
     url.search = new URLSearchParams(params).toString();
     return request(url, { redirect: 'error', signal });
   };
-  const response = await rpc('searchActors', { q: query, limit: '12' });
-  if (!response.ok) throw new Error('Group search unavailable.');
-  const { actors } = await response.json() as { actors: { did: string }[] };
-  const ids = [...new Set(actors.slice(0, 12).map(actor => actor.did).filter(isValidDid))];
+  const limit = query ? 12 : 6;
+  const response = query
+    ? await rpc('org.atgrp.internal.searchActors', { q: query, limit: String(limit) })
+    : await rpc('com.atproto.sync.listRepos', { limit: String(limit) });
+  if (!response.ok) throw new Error('Group directory unavailable.');
+  const { actors, repos } = await response.json() as {
+    actors?: { did: string }[];
+    repos?: { did: string; active?: boolean }[];
+  };
+  const candidates = query ? actors : repos?.filter(repo => repo.active !== false);
+  if (!Array.isArray(candidates)) throw new Error('Invalid Group Host directory response.');
+  const ids = [...new Set(candidates.slice(0, limit).map(candidate => candidate.did).filter(isValidDid))];
   const matches = await Promise.all(ids.map(async did => {
-    const reply = await rpc('getGroup', { group: did });
+    const reply = await rpc('org.atgrp.internal.getGroup', { group: did });
     const body = await reply.json() as { error?: string; group?: { did: string; handle: string; deactivated?: boolean } };
     if (!reply.ok) {
       if (reply.status < 500 && ['GroupNotFound', 'RepoDeactivated'].includes(body.error ?? '')) return;

@@ -35,11 +35,22 @@ console.log('Group directory authentication, pagination, isolation, outage and d
 const readers = { did: 'did:web:readers.test', handle: 'readers.test' };
 app.deps.searchGroups = q => searchPublicGroups(host, q, async input => {
   const url = new URL(String(input));
+  if (url.pathname.endsWith('listRepos')) {
+    assert.equal(url.searchParams.get('limit'), '6');
+    return Response.json({ repos: [
+      { did: readers.did, active: true },
+      { did, active: true },
+      { did: 'did:web:inactive.test', active: false },
+    ] });
+  }
+  assert.notEqual(url.searchParams.get('group'), 'did:web:inactive.test');
   if (url.pathname.endsWith('searchActors')) return Response.json({ actors: [readers, readers, { did }] });
   if (url.searchParams.get('group') === readers.did) return Response.json({ group: readers });
   return Response.json({ error: 'GroupNotFound' }, { status: 400 });
 });
 assert.deepEqual(await (await app.app.request('/groups/search?q=read', { headers })).json(),
+  [{ ...readers, url: 'https://host.test/g/readers.test' }]);
+assert.deepEqual(await (await app.app.request('/groups/search', { headers })).json(),
   [{ ...readers, url: 'https://host.test/g/readers.test' }]);
 assert.equal((await app.app.request('/groups/search?q=r', { headers })).status, 400);
 app.deps.searchGroups = q => searchPublicGroups(host, q, async () => new Response(null, { status: 503 }));
