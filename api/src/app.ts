@@ -1,6 +1,7 @@
 // Builds the real app from its dependencies. Used by the Worker (src/index.ts) and by tests (src/testing/app.ts).
 import { Hono } from 'hono';
 import { authRoutes, requireSession, type AppEnv, type AuthDeps } from './auth/routes';
+import type { PublicGroup } from './contract';
 import type { Db } from './db';
 import { cors } from 'hono/cors';
 import { bodyLimit } from 'hono/body-limit';
@@ -14,7 +15,7 @@ export interface AppDeps extends AuthDeps {
   db: Db;
   /** The clock, in epoch ms. Tests pass a fixed one. */
   now(): number;
-  searchGroups?(query: string): Promise<{ did: string; handle: string; url: string }[]>;
+  searchGroups?(query: string): Promise<PublicGroup[]>;
   listMemberGroups?(did: string): Promise<{ did: string; handle: string; name: string }[]>;
   /** Injectable authenticated reader for cross-PDS reads. */
   spaceReader?(did: string): Promise<SpaceReader>;

@@ -51,6 +51,14 @@ export interface Actor {
   pronouns?: string;
 }
 
+export interface PublicGroup {
+  did: string;
+  handle: string;
+  displayName?: string;
+  avatar?: string;
+  url: string;
+}
+
 export interface LeagueRef {
   id: string;
   name: string;
