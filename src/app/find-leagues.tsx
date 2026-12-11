@@ -1,6 +1,6 @@
 import { Link, router } from 'expo-router';
 import { useState } from 'react';
-import { StyleSheet, TextInput, View } from 'react-native';
+import { Pressable, StyleSheet, TextInput, View } from 'react-native';
 
 import type { Duration } from '@/api/contract';
 import { useOpenLeagues, usePublicGroups } from '@/api/hooks';
@@ -11,6 +11,7 @@ import { Button, Card, inputStyle, Segmented } from '@/components/ui/primitives'
 import { EmptyState, ErrorState, LoadingState, Screen, ScreenHeader } from '@/components/ui/Screen';
 import { Body, Heading, Label } from '@/components/ui/Text';
 import { useDebounced } from '@/lib/useDebounced';
+import { brand, radius } from '@/theme/brand';
 
 type Filter = 'all' | Duration;
 const filters: { value: Filter; label: string }[] = [
@@ -60,12 +61,23 @@ export default function FindLeaguesScreen() {
             <View style={styles.groupIdentity}>
               <Avatar key={group.avatar ?? group.did} actor={group} size={48} />
               <View style={styles.groupText}>
-                <Heading size={18}>{group.displayName || group.handle}</Heading>
-                {group.displayName && <Body muted size={13}>@{group.handle}</Body>}
+                {group.displayName ? (
+                  <>
+                    <Heading size={20} numberOfLines={2}>{group.displayName}</Heading>
+                    <Body muted size={13} numberOfLines={1}>@{group.handle}</Body>
+                  </>
+                ) : (
+                  <Body size={16} weight="bold" numberOfLines={2}>@{group.handle}</Body>
+                )}
               </View>
             </View>
-            <Link href={group.url as `https://${string}`} accessibilityLabel={`Open ${group.displayName || group.handle} on Grain`} style={styles.groupLink}>
-              View on Grain ↗
+            <Link href={group.url as `https://${string}`} asChild>
+              <Pressable
+                accessibilityRole="link"
+                accessibilityLabel={`Open ${group.displayName || group.handle} on Grain`}
+                style={styles.groupLink}>
+                <Body size={13} weight="bold">View on Grain ↗</Body>
+              </Pressable>
             </Link>
           </Card>
         ))
@@ -88,10 +100,19 @@ export default function FindLeaguesScreen() {
 }
 
 const styles = StyleSheet.create({
-  groupCard: { gap: 8 },
-  groupIdentity: { alignItems: 'center', flexDirection: 'row', gap: 12 },
-  groupText: { flex: 1, minWidth: 0 },
-  groupLink: { alignSelf: 'flex-start', minHeight: 44, paddingVertical: 12, textDecorationLine: 'underline', color: inputStyle.color, fontFamily: inputStyle.fontFamily },
+  groupCard: {
+    alignItems: 'center', flexDirection: 'row', flexWrap: 'wrap', gap: 12,
+    justifyContent: 'space-between', padding: 16,
+  },
+  groupIdentity: {
+    alignItems: 'center', flexDirection: 'row', flexBasis: 220, flexGrow: 1, flexShrink: 1, gap: 12,
+  },
+  groupText: { flex: 1, minWidth: 0, gap: 2 },
+  groupLink: {
+    alignItems: 'center', justifyContent: 'center', minHeight: 44,
+    borderWidth: 1, borderColor: brand.stone, borderRadius: radius.button,
+    backgroundColor: brand.cream, paddingHorizontal: 14,
+  },
 
   search: { ...inputStyle, flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 14 },
   searchInput: { flex: 1, fontFamily: inputStyle.fontFamily, fontSize: 16, color: inputStyle.color, minHeight: 48 },
