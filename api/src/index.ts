@@ -4,7 +4,8 @@
 import { JoseKey } from '@atproto/jwk-jose';
 import type { Hono } from 'hono';
 import { buildApp } from './app';
-import { createAtproto } from './auth/atproto';
+import { configuredGroupHost, discoveryScope, memberGroups, searchPublicGroups } from './group-directory';
+import { createAtproto, SCOPE } from './auth/atproto';
 import { appOrigin, authRedirectUris } from './auth/config';
 import { PENDING_TTL, SESSION_TTL, type AppSession } from './auth/routes';
 import { createPersonalSpaces } from './auth/spaces';
@@ -18,6 +19,8 @@ export interface Env {
   AUTH_MODE?: 'mock' | 'atproto';
   /** The API's public https origin (or http://127.0.0.1:<port> locally). It is the OAuth client's identity. */
   APP_ORIGIN: string;
+  GROUP_HOST_ORIGIN?: string;
+  GROUP_HOST_AUDIENCE?: string;
   /** Optional comma-separated exact demo/web callback URIs. Never an origin-wide allowlist. */
   AUTH_REDIRECT_URIS?: string;
   /** Private ES256 JWK (secret). Optional locally: without it the client is a public loopback client. */
@@ -48,9 +51,11 @@ async function build(env: Env): Promise<Hono> {
   const key = env.ATPROTO_SIGNING_JWK ? await JoseKey.fromJWK(JSON.parse(env.ATPROTO_SIGNING_JWK)) : undefined;
   if (!key && origin.startsWith('https:')) throw new Error('ATPROTO_SIGNING_JWK is required on an https origin (run `npm run keygen`).');
   const stores = durableStores(env.OAUTH_STATE);
-  const atproto = createAtproto(origin, { key, stores });
+  const host = configuredGroupHost(env.GROUP_HOST_ORIGIN, env.GROUP_HOST_AUDIENCE);
+  const atproto = createAtproto(origin, { key, stores, scope: host ? SCOPE + ' ' + discoveryScope(host) : SCOPE });
   return buildApp({
     origin,
+    ...(host && { searchGroups: (q: string) => searchPublicGroups(host, q), listMemberGroups: async (did: string) => memberGroups(host, did, await atproto.restore(did)) }),
     redirectUris: authRedirectUris(env.AUTH_REDIRECT_URIS),
     atproto,
     sessions: stores<AppSession>('sessions', SESSION_TTL),
