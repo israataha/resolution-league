@@ -7,7 +7,7 @@ import { useOpenLeagues, usePublicGroups } from '@/api/hooks';
 import { Icon } from '@/components/icons/Icon';
 import { OpenLeagueCard } from '@/components/LeagueRows';
 import { Avatar } from '@/components/ui/Avatar';
-import { Button, Card, inputStyle, Segmented } from '@/components/ui/primitives';
+import { Button, inputStyle, Segmented } from '@/components/ui/primitives';
 import { EmptyState, ErrorState, LoadingState, Screen, ScreenHeader } from '@/components/ui/Screen';
 import { Body, Heading, Label } from '@/components/ui/Text';
 import { useDebounced } from '@/lib/useDebounced';
@@ -57,29 +57,27 @@ export default function FindLeaguesScreen() {
           />
         ) :
         groups.data.map(group => (
-          <Card key={group.did} style={styles.groupCard}>
-            <View style={styles.groupIdentity}>
-              <Avatar key={group.avatar ?? group.did} actor={group} size={48} />
-              <View style={styles.groupText}>
-                {group.displayName ? (
-                  <>
-                    <Heading size={20} numberOfLines={2}>{group.displayName}</Heading>
-                    <Body muted size={13} numberOfLines={1}>@{group.handle}</Body>
-                  </>
-                ) : (
-                  <Body size={16} weight="bold" numberOfLines={2}>@{group.handle}</Body>
-                )}
+          <Link key={group.did} href={{ pathname: '/group/[did]', params: { did: group.did } }} asChild>
+            <Pressable style={styles.groupCard} accessibilityRole="link"
+              accessibilityLabel={`View ${group.displayName || group.handle}`}>
+              <View style={styles.groupIdentity}>
+                <Avatar key={group.avatar ?? group.did} actor={group} size={48} />
+                <View style={styles.groupText}>
+                  {group.displayName ? (
+                    <>
+                      <Heading size={20} numberOfLines={2}>{group.displayName}</Heading>
+                      <Body muted size={13} numberOfLines={1}>@{group.handle}</Body>
+                    </>
+                  ) : (
+                    <Body size={16} weight="bold" numberOfLines={2}>@{group.handle}</Body>
+                  )}
+                </View>
               </View>
-            </View>
-            <Link href={group.url as `https://${string}`} asChild>
-              <Pressable
-                accessibilityRole="link"
-                accessibilityLabel={`Open ${group.displayName || group.handle} on Grain`}
-                style={styles.groupLink}>
-                <Body size={13} weight="bold">View on Grain ↗</Body>
-              </Pressable>
-            </Link>
-          </Card>
+              <View style={styles.groupLink}>
+                <Body size={13} weight="bold">View group</Body>
+              </View>
+            </Pressable>
+          </Link>
         ))
       ) : <>
       <Segmented label="League length" options={filters} value={filter} onChange={setFilter} />
@@ -102,7 +100,9 @@ export default function FindLeaguesScreen() {
 const styles = StyleSheet.create({
   groupCard: {
     alignItems: 'center', flexDirection: 'row', flexWrap: 'wrap', gap: 12,
-    justifyContent: 'space-between', padding: 16,
+    justifyContent: 'space-between', padding: 16, backgroundColor: brand.white,
+    borderWidth: 1.5, borderColor: brand.stone, borderRadius: radius.card,
+    boxShadow: `0 3px 0 ${brand.stone}`,
   },
   groupIdentity: {
     alignItems: 'center', flexDirection: 'row', flexBasis: 220, flexGrow: 1, flexShrink: 1, gap: 12,

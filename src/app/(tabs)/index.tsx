@@ -3,7 +3,7 @@ import { useDesktop } from '@/components/web/useDesktop';
 import { Link, router } from 'expo-router';
 import { StyleSheet, View } from 'react-native';
 
-import { useMyLeagues, useOpenLeagues } from '@/api/hooks';
+import { useMyLeagues, useOpenLeagues, useUpcomingGroupLeagues } from '@/api/hooks';
 import { BrandMark } from '@/components/BrandMark';
 import { MyLeagueCard, OpenLeagueCard } from '@/components/LeagueRows';
 import { Button, IconButton } from '@/components/ui/primitives';
@@ -15,7 +15,10 @@ export default function HomeScreen() {
   const desktop = useDesktop();
   const mine = useMyLeagues();
   const open = useOpenLeagues({});
-  const refresh = () => Promise.all([mine.refetch(), open.refetch()]);
+  const upcoming = useUpcomingGroupLeagues();
+  const groupLeagueIds = new Set(upcoming.data?.groups.flatMap(group => group.leagues.map(league => league.id)));
+  const otherOpen = open.data?.filter(league => !groupLeagueIds.has(league.id));
+  const refresh = () => Promise.all([mine.refetch(), open.refetch(), upcoming.refetch()]);
 
   return (
     <Screen
@@ -49,7 +52,23 @@ export default function HomeScreen() {
         <CardGrid>{mine.data.map((l) => <MyLeagueCard key={l.id} league={l} />)}</CardGrid>
       )}
 
-      {open.data?.length ? (
+      {upcoming.data?.configured || upcoming.isPending || upcoming.isError ? (
+        <>
+          <Heading accessibilityRole="header">Upcoming in your groups</Heading>
+          {upcoming.isPending ? <LoadingState /> : upcoming.isError && !upcoming.data ? (
+            <ErrorState error={upcoming.error} onRetry={upcoming.refetch} />
+          ) : upcoming.data?.groups.length ? upcoming.data.groups.map(group => (
+            <View key={group.did} style={styles.groupLeagues}>
+              <Link href={{ pathname: '/group/[did]', params: { did: group.did } }}>
+                <Body color={brand.deepCoral} weight="bold">{group.name}</Body>
+              </Link>
+              <CardGrid>{group.leagues.map(league => <OpenLeagueCard key={league.id} league={league} compact />)}</CardGrid>
+            </View>
+          )) : <Body muted>No upcoming public leagues to join in your groups.</Body>}
+        </>
+      ) : null}
+
+      {otherOpen?.length ? (
         <>
           <View style={styles.sectionRow}>
             <Heading accessibilityRole="header">Open leagues</Heading>
@@ -59,7 +78,7 @@ export default function HomeScreen() {
               </Body>
             </Link>
           </View>
-          <CardGrid>{(mine.data?.length === 0 ? open.data : open.data.slice(0, desktop ? 3 : 2)).map((l) => (
+          <CardGrid>{(mine.data?.length === 0 ? otherOpen : otherOpen.slice(0, desktop ? 3 : 2)).map((l) => (
             <OpenLeagueCard key={l.id} league={l} compact />
           ))}</CardGrid>
         </>
@@ -71,5 +90,6 @@ export default function HomeScreen() {
 const styles = StyleSheet.create({
   header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 20, paddingTop: 12, paddingBottom: 8 },
   brand: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  groupLeagues: { gap: 8 },
   sectionRow: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', marginTop: 6 },
 });

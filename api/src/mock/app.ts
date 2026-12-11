@@ -1,6 +1,6 @@
+import { readWeeklyProgress } from '../weekly-progress';
 import { validLeagueTarget } from '../league-target-validation';
 import { validLeagueName } from '../league-name';
-import { OFFICIAL_LEAGUE_CREATOR_DID } from '../league-policy';
 // Mock implementation of every route in src/contract.ts, backed by src/mock/data.ts.
 // Swap these handlers for Spaces-backed ones one route at a time.
 
@@ -65,6 +65,7 @@ function toCheckin(c: Context, x: D.MockCheckin, me: string): C.Checkin {
     leagueId: x.leagueId,
     round: x.round,
     goal: { id: x.goalId, text: g?.text ?? '' },
+    progress: x.progress,
     mood: x.mood,
     text: x.text,
     links: x.links,
@@ -157,10 +158,12 @@ async function readCheckinForm(c: Context) {
   };
 }
 
-function checkinProof(fields: Record<string, unknown>, imageCount: number) {
+function checkinProof(fields: Record<string, unknown>, imageCount: number, weekly: boolean) {
   const text = typeof fields.text === 'string' ? fields.text.trim() : '';
   const links = Array.isArray(fields.links) ? fields.links.filter((link): link is string => typeof link === 'string' && !!link.trim()) : [];
-  return text || links.length || imageCount ? { text, links } : null;
+  const progress = readWeeklyProgress(fields.progress);
+  if (fields.progress !== undefined && (!weekly || !progress)) return null;
+  return text || links.length || imageCount || progress ? { text, links, progress } : null;
 }
 
 const MOODS = ['onTrack', 'mixed', 'offTrack'] as const;
@@ -208,13 +211,15 @@ app.get('/leagues', (c) => {
   return c.json<C.ListMyLeaguesResponse>(mine.map((l) => summary(l, me)));
 });
 
+app.get('/me/groups/upcoming-leagues', (c) => c.json<C.UpcomingGroupLeaguesResponse>({ configured: false, groups: [] }));
+
 app.get('/leagues/open', (c) => {
   const me = viewer(c)!;
   const q = (c.req.query('q') ?? '').toLowerCase();
   const duration = c.req.query('duration') as C.Duration | undefined;
   const list = D.leagues.filter(
     (l) =>
-      l.visibility === 'open' && l.admin === OFFICIAL_LEAGUE_CREATOR_DID &&
+      l.visibility === 'open' &&
       !l.members.includes(me) &&
       !isFinished(l) &&
       (!duration || l.duration === duration) &&
@@ -250,7 +255,6 @@ app.post('/leagues', async (c) => {
   if (!/^\d{4}-\d\d-\d\dT.*(?:Z|[+-]\d\d:\d\d)$/.test(b.startsAt) || !Number.isFinite(start) || start + D.roundCountFor[b.duration] * R.WEEK <= D.NOW)
     return err(c, 400, 'invalid_request', 'Use a timestamp with a timezone for a league that has not ended.');
   if (b.mode === 'ownGoals' && (b.themeId !== undefined || b.sharedGoal !== undefined)) return err(c, 400, 'invalid_request', 'An own-goals league cannot set a theme or league target.');
-  if (b.visibility === 'open' && me !== OFFICIAL_LEAGUE_CREATOR_DID) return err(c, 403, 'forbidden', 'Only the official league creator can create open leagues.');
   const theme = b.themeId ? D.themes.find((t) => t.id === b.themeId) : undefined;
   if (b.mode === 'theme' && !theme) return err(c, 400, 'invalid_request', 'themeId must be one of GET /themes');
   if (b.sharedGoal !== undefined && !validLeagueTarget(b.sharedGoal)) return err(c, 400, 'invalid_request', 'Enter a valid league target.');
@@ -361,7 +365,7 @@ function join(c: Context, l: D.MockLeague, me: string) {
 app.post('/leagues/:id/join', (c) => {
   const l = leagueById(c.req.param('id'));
   if (!l) return err(c, 404, 'not_found', 'No such league');
-  if (l.visibility !== 'open' || l.admin !== OFFICIAL_LEAGUE_CREATOR_DID) return err(c, 403, 'forbidden', 'This league is invite-only');
+  if (l.visibility !== 'open') return err(c, 403, 'forbidden', 'This league is invite-only');
   return join(c, l, viewer(c)!);
 });
 
@@ -488,7 +492,7 @@ app.post('/leagues/:id/rounds/:n/checkin', async (c) => {
   if (roundCheckins(l.id, n).some((x) => x.author === me)) return err(c, 409, 'conflict', 'Already checked in this round');
   const { fields, imageCount } = await readCheckinForm(c);
   const goalId = String(fields.goalId ?? currentGoal(me, l.id, 'weekly')?.id ?? '');
-  const proof = checkinProof(fields, imageCount);
+  const proof = checkinProof(fields, imageCount, true);
   if (!proof) return err(c, 400, 'invalid_request', 'Add text, a link, or a photo.');
   const x: D.MockCheckin = {
     id: D.nextCheckinId(),
@@ -644,8 +648,8 @@ app.post('/me/checkins', async (c) => {
   if (!['weekly', 'monthly', 'quarterly'].includes(period)) return err(c, 400, 'invalid_request', 'Invalid private check-in period.');
   const g = D.goals.find((x) => x.id === fields.goalId && x.owner === me);
   if (!g || g.leagueId || g.endsAt || g.period !== period) return err(c, 400, 'invalid_request', 'Choose your current private goal for this period.');
-  const proof = checkinProof(fields, imageCount);
-  if (!proof) return err(c, 400, 'invalid_request', 'Add text, a link, or a photo.');
+  const proof = checkinProof(fields, imageCount, period === 'weekly');
+  if (!proof) return err(c, 400, 'invalid_request', 'Add valid weekly progress, text, a link, or a photo.');
   const x: D.MockCheckin = {
     id: D.nextCheckinId(),
     author: me,

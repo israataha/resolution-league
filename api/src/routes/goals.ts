@@ -1,3 +1,4 @@
+import { readWeeklyProgress } from '../weekly-progress';
 import { TID } from '@atproto/common-web';
 import { isValidUri } from '@atproto/syntax';
 import goalSchema from '../../lexicons/com/resolutionleague/goal.json';
@@ -96,7 +97,7 @@ export function goalsRoutes(deps: AppDeps) {
     if (type.includes('multipart/form-data')) {
       const form = await c.req.raw.formData().catch(() => fail(400, 'invalid_request', 'Invalid multipart body.'));
       const single = (name: string) => { const entries = form.getAll(name); if (entries.length > 1 || entries.some(x => typeof x !== 'string')) fail(400, 'invalid_request', `Invalid ${name}.`); return entries[0]; };
-      b = { goalId: single('goalId'), mood: single('mood'), text: single('text'), period: single('period'), links: form.getAll('links') };
+      b = { goalId: single('goalId'), mood: single('mood'), text: single('text'), period: single('period'), links: form.getAll('links'), progress: single('progress') };
       for (const value of form.getAll('images')) { if (typeof value === 'string') fail(400, 'invalid_request', 'images must be files.'); images.push(value as File); }
     } else if (type.includes('application/json')) {
       b = object(await c.req.json().catch(() => null));
@@ -111,7 +112,9 @@ export function goalsRoutes(deps: AppDeps) {
     const links = b.links ?? [];
     if (!Array.isArray(links) || links.length > checkinFields.links.maxLength || links.some(link => { if (typeof link !== 'string' || link.length > 2048 || !isValidUri(link)) return true; try { return !['http:', 'https:'].includes(new URL(link).protocol); } catch { return true; } })) fail(400, 'invalid_request', 'links must be up to ten http or https URLs.');
     if (images.length > checkinFields.images.maxLength || images.some(file => !['image/jpeg', 'image/png', 'image/webp', 'image/heic', 'image/heif'].includes(file.type) || file.size <= 0 || file.size > checkinFields.images.items.maxSize)) fail(400, 'invalid_request', 'Upload up to four images of at most 5 MB each (JPEG, PNG, WebP or HEIC).');
-    if (!content && !images.length && !links.length) fail(400, 'invalid_request', 'Add text, a link, or a photo.');
+    const progress = readWeeklyProgress(b.progress);
+    if (b.progress !== undefined && (period !== 'weekly' || !progress)) fail(400, 'invalid_request', 'Invalid weekly progress.');
+    if (!content && !images.length && !links.length && !progress) fail(400, 'invalid_request', 'Add weekly progress, text, a link, or a photo.');
     const goal = await visibleGoal(deps, goalId, did);
     if (goal.ownerDid !== did || goal.period !== period || !goal.isCurrent || goal.league?.id !== leagueId) fail(400, 'invalid_request', 'Choose your current goal for this check-in.');
     if (!fitsRecordText(goal.text, checkinSchema.defs.goalRef.properties.text)) fail(409, 'conflict', 'Shorten your current goal before checking in.');
@@ -127,11 +130,11 @@ export function goalsRoutes(deps: AppDeps) {
     const pds = await deps.atproto.restore(did), uploaded: S.BlobRef[] = [];
     for (const image of images) uploaded.push(await S.uploadBlob(pds, await image.arrayBuffer(), image.type));
     const id = D.randomCode(20), rkey = TID.nextStr(), at = iso(deps);
-    const record = S.checkinToRecord({ period, goalId, mood, text: content, links } as C.WeeklyCheckinFields | C.PrivateCheckinFields, { goal: { uri: goal.uri!, text: goal.text }, space, round: n, images: uploaded }, new Date(at));
+    const record = S.checkinToRecord({ period, goalId, mood, text: content, links, progress } as C.WeeklyCheckinFields | C.PrivateCheckinFields, { goal: { uri: goal.uri!, text: goal.text }, space, round: n, images: uploaded }, new Date(at));
     let uri = S.recordUri(space, did, S.COLLECTIONS.checkin, rkey);
     try {
       uri = (await S.createRecord(pds, { space, repo: did, collection: S.COLLECTIONS.checkin, rkey, record })).uri;
-      await D.putCheckin(deps.db, { id, uri, authorDid: did, period, leagueId, round: n, goalId, mood, text: content, links, images: uploaded.map((_, i) => `${deps.origin}/blobs/${id}/${i}`), createdAt: at }); }
+      await D.putCheckin(deps.db, { id, uri, authorDid: did, period, leagueId, round: n, goalId, mood, text: content, links, progress, images: uploaded.map((_, i) => `${deps.origin}/blobs/${id}/${i}`), createdAt: at }); }
     catch (e) {
       if (e instanceof S.RecordAlreadyExistsError) throw e;
       let indexed: C.Checkin | null | undefined;

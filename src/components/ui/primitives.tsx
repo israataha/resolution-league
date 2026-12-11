@@ -183,6 +183,13 @@ export const inputStyle = {
   color: brand.ink,
 } as const;
 
+export const multilineInputStyle = {
+  ...inputStyle,
+  paddingVertical: 13,
+  lineHeight: 22,
+  textAlignVertical: 'top',
+} as const;
+
 const styles = StyleSheet.create({
   card: {
     backgroundColor: brand.white,
@@ -248,7 +255,7 @@ const styles = StyleSheet.create({
     gap: 4,
   },
   segment: { flex: 1, minHeight: 40, borderRadius: 10, alignItems: 'center', justifyContent: 'center' },
-  segmentOn: { backgroundColor: brand.ink },
+  segmentOn: { backgroundColor: brand.deepCoral },
   track: { height: 8, borderRadius: 4, backgroundColor: brand.stone, overflow: 'hidden', flex: 1 },
   fill: { height: '100%', borderRadius: 4, backgroundColor: brand.coral },
 });

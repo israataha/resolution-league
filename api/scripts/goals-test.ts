@@ -77,6 +77,15 @@ assert.equal(pds.records.get(saved.body.uri)!.value.league, undefined);
 assert.equal((await json('/me/checkins', bob.headers, reflection)).status, 404);
 assert.equal((await json('/me/checkins', alice.headers, { ...reflection, goalId: goal.body.id })).status, 400);
 assert.equal((await json('/goals/' + blog.body.id)).body.checkins[0].text, reflection.text);
+const once = { mode: 'once', completed: false };
+const progressOnly = await json('/me/checkins', alice.headers, { ...reflection, text: '', progress: once });
+assert.equal(progressOnly.status, 201);
+assert.deepEqual(progressOnly.body.progress, once);
+assert.deepEqual(pds.records.get(progressOnly.body.uri)!.value.progress, once);
+assert.equal((await json('/me/checkins', bob.headers, { ...reflection, text: '', progress: once })).status, 404);
+assert.equal((await json('/me/checkins', alice.headers, {
+  ...reflection, progress: { mode: 'days', weekEnding: '2027-02-30', targetDays: 3, completedDays: [0, 2] },
+})).status, 400);
 // Exercise both byte and grapheme limits, including edits that replace a current goal.
 const cluster = 'a' + '\u0301'.repeat(5); // One grapheme, eleven UTF-8 bytes.
 const goalInput = { period: 'annual', private: true };
@@ -105,11 +114,16 @@ for (const size of [5_000_001, 5_000_000]) {
   assert.equal(result.status, size === 5_000_000 ? 201 : 400);
 }
 const form = new FormData();
+const daily = { mode: 'days', weekEnding: '2027-01-10', targetDays: 3, completedDays: [1, 3, 5] };
+form.set('progress', JSON.stringify(daily));
 form.set('goalId', goal.body.id); form.set('mood', 'onTrack'); form.set('text', 'Done!'); form.append('links', 'https://example.com/proof');
 form.append('images', new File([new Uint8Array([137,80,78,71])], 'proof.png', { type: 'image/png' }));
 const response = await t.app.request(`/leagues/${leagueId}/rounds/1/checkin`, { method: 'POST', headers: { authorization: alice.headers.authorization }, body: form });
 const checkin = await response.json() as any;
 assert.equal(response.status, 201, JSON.stringify(checkin));
+assert.deepEqual(checkin.progress, daily);
+assert.deepEqual(pds.records.get(checkin.uri)!.value.progress, daily);
+assert.deepEqual((await json('/goals/' + goal.body.id)).body.checkins[0].progress, daily);
 assert.deepEqual(checkin.images, [`${t.deps.origin}/blobs/${checkin.id}/0`]);
 assert.equal((await json(`/leagues/${leagueId}/rounds/1/checkin`, alice.headers, { goalId: goal.body.id, mood: 'onTrack', text: 'Again' })).status, 409);
 const photoPath = `/blobs/${checkin.id}/0`;

@@ -30,3 +30,8 @@ for (const invalid of [{ weekday: -1, time: '20:00' }, { weekday: 7, time: '20:0
   assert.ok(leagueDeadlines(start, 'month', invalid, mon).error);
 }
 console.log('Monthly, quarterly and annual calendars, default deadlines, DST transition bounds, invalid clocks and same-day votes passed.');
+
+const kolkata = leagueDeadlines(start, 'month', fri, mon, 'Asia/Kolkata');
+assert.equal(kolkata.startsAt, '2027-01-03T18:30:00.000Z');
+assert.equal(kolkata.schedules?.[0].checkinDueAt, '2027-01-08T13:00:00.000Z');
+assert.equal(kolkata.schedules?.[0].votingClosesAt, '2027-01-11T06:30:00.000Z');

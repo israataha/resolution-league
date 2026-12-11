@@ -4,6 +4,9 @@ import { useState } from 'react';
 import { StyleSheet, TextInput, View } from 'react-native';
 
 import { api } from '@/api/client';
+import type { Goal, WeeklyProgress } from '@/api/contract';
+import { WeeklyProgressInput, WeeklyProgressSummary } from '@/components/WeeklyProgress';
+import { checkinWeekEnding, initialWeeklyProgress } from '@/lib/weeklyProgress';
 import { Icon } from '@/components/icons/Icon';
 import { ProofImage } from '@/components/ProofImage';
 import { Button, Card, inputStyle, Pill } from '@/components/ui/primitives';
@@ -48,7 +51,7 @@ export default function GoalScreen() {
       <Heading accessibilityRole="header" style={{ marginTop: 8 }}>
         Check-ins
       </Heading>
-      {goal.private && goal.isCurrent && goal.period === 'weekly' && <WeeklyCheckin key={id} id={id} />}
+      {goal.private && goal.isCurrent && goal.period === 'weekly' && <WeeklyCheckin key={id} goal={goal} />}
       {checkins.length === 0 ? (
         <EmptyState art="none" icon="check-in" title="No check-ins yet" />
       ) : (
@@ -60,6 +63,7 @@ export default function GoalScreen() {
               </Body>
               {c.mood ? <Pill label={moodLabel[c.mood]} tone={c.mood === 'onTrack' ? 'ok' : c.mood === 'mixed' ? 'gold' : 'neutral'} /> : null}
             </View>
+            {c.progress && <WeeklyProgressSummary value={c.progress} />}
             {c.text ? <Body size={14}>{c.text}</Body> : null}
             {c.images.length ? (
               <View style={styles.row}>
@@ -92,30 +96,37 @@ export default function GoalScreen() {
   );
 }
 
-function WeeklyCheckin({ id }: { id: string }) {
+function WeeklyCheckin({ goal }: { goal: Goal }) {
+  const { id } = goal;
   const cache = useQueryClient();
   const [editing, setEditing] = useState(false);
   const [text, setText] = useState('');
+  const [draft, setProgress] = useState<WeeklyProgress>();
+  const weekEnding = checkinWeekEnding(new Date());
+  const progress = draft ?? initialWeeklyProgress(weekEnding, goal.text, goal.parent?.text);
   const save = useMutation({
     mutationFn: () => {
       const form = new FormData();
       form.append('goalId', id);
       form.append('period', 'weekly');
       form.append('text', text.trim());
+      form.append('progress', JSON.stringify(progress));
       return api.privateCheckin(form);
     },
     onSuccess: async () => {
       setText('');
+      setProgress(undefined);
       setEditing(false);
       await cache.invalidateQueries({ queryKey: ['goal', id] });
     },
   });
   if (!editing) return <Button title="Check in on this goal" onPress={() => { save.reset(); setEditing(true); }} />;
   return <Card style={styles.card}>
+    <WeeklyProgressInput value={progress} weekEnding={weekEnding} onChange={setProgress} />
     <Body weight="bold">How did your week go?</Body>
     <TextInput accessibilityLabel="Weekly reflection" multiline style={inputStyle} value={text} onChangeText={setText} editable={!save.isPending} />
     {save.error && <Body accessibilityRole="alert">{save.error.message}</Body>}
-    <Button title="Save private check-in" loading={save.isPending} disabled={!text.trim() || save.isPending} onPress={() => save.mutate()} />
+    <Button title="Save private check-in" loading={save.isPending} disabled={save.isPending} onPress={() => save.mutate()} />
     <Button title="Cancel" variant="secondary" disabled={save.isPending} onPress={() => setEditing(false)} />
   </Card>;
 }

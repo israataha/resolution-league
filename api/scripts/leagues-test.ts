@@ -1,4 +1,3 @@
-import { OFFICIAL_LEAGUE_CREATOR_DID } from '../src/league-policy';
 import assert from 'node:assert/strict';
 import { Hono } from 'hono';
 import { requireSession } from '../src/auth/routes';
@@ -16,7 +15,7 @@ const app = new Hono<AppEnv>();
 app.onError(errorResponse);
 app.use('*', requireSession(t.deps));
 app.route('/', leaguesRoutes(t.deps));
-const alice = await t.signIn(OFFICIAL_LEAGUE_CREATOR_DID);
+const alice = await t.signIn('did:plc:alice');
 const bob = await t.signIn('did:plc:bob');
 const eve = await t.signIn('did:plc:eve');
 const call = (method: string, path: string, who = alice, body?: unknown) => app.request(path, { method, headers: who.headers, ...(body === undefined ? {} : { body: JSON.stringify(body) }) });
@@ -32,9 +31,6 @@ for (const fields of [
 ]) {
   assert.equal((await call('POST', '/leagues', alice, { ...request, ...fields })).status, 400);
 }
-const denied = await call('POST', '/leagues', bob, { ...request, adminDid: OFFICIAL_LEAGUE_CREATOR_DID });
-assert.equal(denied.status, 403);
-assert.equal((await denied.json() as C.ApiError).error, 'forbidden');
 assert.equal(pds.calls.length, 0, 'invalid requests never reach PDS');
 assert.equal((await call('POST', '/leagues', alice, { ...request, startsAt: '2027-01-04' })).status, 400);
 assert.equal((await call('POST', '/leagues', alice, { ...request, mode: 'theme' })).status, 400);
@@ -43,7 +39,7 @@ assert.equal(made.status, 201, await made.clone().text());
 const { id, inviteUrl } = await json<C.CreateLeagueResponse>(made);
 const code = inviteUrl.split('/').at(-1)!;
 assert.equal((await D.getLeague(t.deps.db, id))?.member_count, 1);
-assert.ok(pds.calls.some(c => c.method.endsWith('applyWrites') && c.did === OFFICIAL_LEAGUE_CREATOR_DID));
+assert.ok(pds.calls.some(c => c.method.endsWith('applyWrites') && c.did === 'did:plc:alice'));
 assert.equal((await json<C.ListMyLeaguesResponse>(await call('GET', '/leagues'))).length, 1);
 assert.equal((await json<C.ListOpenLeaguesResponse>(await call('GET', '/leagues/open', bob)))[0].id, id);
 assert.deepEqual(await (await call('GET', '/leagues/open')).json(), [], 'existing members excluded');
@@ -56,13 +52,13 @@ assert.equal((await json<C.InvitePreview>(preview)).league.memberCount, 1);
 assert.equal((await call('POST', `/leagues/${id}/join`, bob)).status, 200);
 assert.equal((await call('POST', `/leagues/${id}/join`, bob)).status, 409);
 assert.equal((await D.getLeague(t.deps.db, id))?.member_count, 2);
-assert.ok(pds.calls.some(c => c.method.endsWith('putMembers') && c.did === OFFICIAL_LEAGUE_CREATOR_DID && c.body.members.some((m: { did: string }) => m.did === 'did:plc:bob')), 'join runs member policy update as authority');
+assert.ok(pds.calls.some(c => c.method.endsWith('putMembers') && c.did === 'did:plc:alice' && c.body.members.some((m: { did: string }) => m.did === 'did:plc:bob')), 'join runs member policy update as authority');
 assert.ok(pds.calls.some(c => c.method.endsWith('putRecord') && c.did === 'did:plc:bob'), 'join writes membership in joining member repo');
 const detail = await json<C.LeagueDetail>(await call('GET', `/leagues/${id}`, bob));
 assert.equal(detail.icon, 'é'.repeat(32));
 assert.equal(detail.isAdmin, false);
 assert.equal(detail.members.length, 2);
-assert.equal(detail.members.find((m: { actor: { did: string } }) => m.actor.did === OFFICIAL_LEAGUE_CREATOR_DID)!.role, 'admin');
+assert.equal(detail.members.find((m: { actor: { did: string } }) => m.actor.did === 'did:plc:alice')!.role, 'admin');
 assert.equal(detail.round.status, 'checkin');
 assert.equal(detail.me.cta, 'checkin');
 const times = { checkinDueAt: '2027-01-08T12:00:00.000Z', votingClosesAt: '2027-01-10T12:00:00.000Z' };
@@ -89,8 +85,6 @@ assert.equal((await call('POST', `/leagues/${privateMade.id}/join`, bob)).status
 assert.equal((await json<C.ListOpenLeaguesResponse>(await call('GET', '/leagues/open', bob))).length, 0, 'invite-only league absent from open discovery');
 const privateCode = privateMade.inviteUrl.split('/').at(-1);
 assert.equal((await call('POST', `/invites/${privateCode}/join`, bob)).status, 200);
-// Simulate a league created before open creation was restricted.
-await D.run(t.deps.db, "UPDATE leagues SET visibility = 'open' WHERE id = ?", privateMade.id);
 const outsider = await t.signIn('did:plc:outsider');
 const discoverable = await json<C.ListOpenLeaguesResponse>(await call('GET', '/leagues/open', outsider));
 assert.ok(discoverable.some(l => l.id === id));
@@ -143,7 +137,7 @@ const recoveryApp = new Hono<AppEnv>();
 recoveryApp.onError(errorResponse);
 recoveryApp.use('*', requireSession(recovery.deps));
 recoveryApp.route('/', leaguesRoutes(recovery.deps));
-const owner = await recovery.signIn(OFFICIAL_LEAGUE_CREATOR_DID), newcomer = await recovery.signIn('did:plc:newcomer');
+const owner = await recovery.signIn('did:plc:alice'), newcomer = await recovery.signIn('did:plc:newcomer');
 const recoveryCall = (method: string, path: string, who = owner, body?: unknown) => recoveryApp.request(path, { method, headers: who.headers, ...(body === undefined ? {} : { body: JSON.stringify(body) }) });
 const recoveryCreated = await json<C.CreateLeagueResponse>(await recoveryCall('POST', '/leagues', owner, request));
 const recoveryLeague = (await D.getLeague(originalDb, recoveryCreated.id))!;
@@ -180,14 +174,14 @@ try {
     const createdSpace = operations.find(c => c.method.endsWith('createSpace'));
     const deletedSpace = operations.find(c => c.method.endsWith('deleteSpace'));
     assert.ok(createdSpace && deletedSpace, `${mode}: orphan Space deleted`);
-    assert.equal(deletedSpace.body.space, `at:space/${OFFICIAL_LEAGUE_CREATOR_DID}/com.resolutionleague.league/${createdSpace.body.skey}`);
+    assert.equal(deletedSpace.body.space, `at:space/${'did:plc:alice'}/com.resolutionleague.league/${createdSpace.body.skey}`);
   }
   for (const mode of ['db-committed', 'invite'] as const) {
     failure = mode;
     const before = recoveryPds.calls.length;
-    const leagueCount = (await D.listLeaguesForMember(originalDb, OFFICIAL_LEAGUE_CREATOR_DID)).length;
+    const leagueCount = (await D.listLeaguesForMember(originalDb, 'did:plc:alice')).length;
     assert.equal((await recoveryCall('POST', '/leagues', owner, request)).status, 500);
-    assert.equal((await D.listLeaguesForMember(originalDb, OFFICIAL_LEAGUE_CREATOR_DID)).length, leagueCount + 1, `${mode}: indexed league survives`);
+    assert.equal((await D.listLeaguesForMember(originalDb, 'did:plc:alice')).length, leagueCount + 1, `${mode}: indexed league survives`);
     assert.equal(recoveryPds.calls.slice(before).some(c => c.method.endsWith('deleteSpace')), false, `${mode}: committed league Space retained`);
   }
 } finally { console.error = savedConsoleError; }
@@ -254,7 +248,7 @@ assert.equal((await call('DELETE', path, bob)).status, 404);
 
 assert.equal((await call('DELETE', path)).status, 204);
 assert.equal((await call('DELETE', '/leagues/nonexistent')).status, 404);
-assert.ok(pds.calls.some(c => c.method.endsWith('.deleteSpace') && c.did === OFFICIAL_LEAGUE_CREATOR_DID && c.body.space.endsWith('/' + disposable.id)));
+assert.ok(pds.calls.some(c => c.method.endsWith('.deleteSpace') && c.did === 'did:plc:alice' && c.body.space.endsWith('/' + disposable.id)));
 await assert.rejects(D.run(t.deps.db, 'INSERT INTO awards_index (id, uri, league_id, subject_did, title, awarded_at) VALUES (?,?,?,?,?,?)', 'late', 'at://late', disposable.id, 'did:plc:bob', 'Late award', '2027-01-01'), /FOREIGN KEY/);
 console.log('admin deletion, PDS retry, access revocation, concurrent index guard and idempotency OK');
 

@@ -11,6 +11,12 @@ export const useMyLeagues = (enabled = true) => useQuery({ enabled, queryKey: ['
 export const usePublicGroups = (q: string, enabled: boolean) =>
   useQuery({ queryKey: ['public-groups', q], queryFn: () => api.searchGroups(q), enabled });
 
+export const useUpcomingGroupLeagues = () =>
+  useQuery({ queryKey: ['upcoming-group-leagues'], queryFn: api.upcomingGroupLeagues });
+
+export const usePublicGroup = (did: string) =>
+  useQuery({ queryKey: ['public-group', did], queryFn: () => api.publicGroup(did), enabled: !!did });
+
 export const useOpenLeagues = (p: { q?: string; duration?: C.Duration }) =>
   useQuery({ queryKey: ['leagues', 'open', p], queryFn: () => api.openLeagues(p), placeholderData: (prev) => prev });
 

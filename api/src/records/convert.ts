@@ -1,3 +1,4 @@
+import { readWeeklyProgress } from '../weekly-progress';
 import { readingGoalsByDuration } from '../theme-goals';
 import type { Actor, Award, Checkin, CreateAwardRequest, CreateGoalRequest, CreateLeagueRequest, Duration, Goal, LeagueDetail, LeagueRef, Mood, Period, PrivateCheckinFields, WeeklyCheckinFields } from '../contract';
 import { leagueIdOf } from './spaces';
@@ -170,6 +171,7 @@ export function checkinToRecord(
     goal: o.goal,
     ...(fields.mood ? { mood: fields.mood } : {}),
     text: fields.text,
+    ...(fields.progress ? { progress: fields.progress } : {}),
     ...(fields.links?.length ? { links: fields.links } : {}),
     ...(o.images?.length ? { images: o.images } : {}),
     createdAt: now.toISOString(),
@@ -195,6 +197,7 @@ export function checkinFromRecord(
   },
 ): Checkin {
   const r = stored.value;
+  const progress = readWeeklyProgress(r.progress);
   return {
     id: rkeyOf(stored.uri),
     uri: stored.uri,
@@ -205,6 +208,7 @@ export function checkinFromRecord(
     goal: { id: rkeyOf(r.goal.uri), text: r.goal.text },
     ...(r.mood ? { mood: r.mood as Mood } : {}),
     text: r.text,
+    ...(progress && { progress }),
     links: r.links ?? [],
     images: (r.images ?? []).map((b) => o.imageUrl(b, o.author.did)),
     createdAt: r.createdAt,

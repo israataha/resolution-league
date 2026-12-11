@@ -6,7 +6,7 @@ import { validLeagueName } from '../../../../api/src/league-name';
 import type { LeagueDetail } from '@/api/contract';
 import { useLeague, useRenameLeague, useSetLeagueTarget } from '@/api/hooks';
 import { DeleteLeagueControl } from '@/components/DeleteLeagueControl';
-import { Button, Card, inputStyle } from '@/components/ui/primitives';
+import { Button, Card, inputStyle, multilineInputStyle } from '@/components/ui/primitives';
 import { ErrorState, LoadingState, Screen, ScreenHeader } from '@/components/ui/Screen';
 import { Body, Heading } from '@/components/ui/Text';
 import { validLeagueTarget } from '@/lib/leagueTarget';
@@ -57,7 +57,7 @@ function TargetSettings({ league }: { league: LeagueDetail }) {
   const valid = validLeagueTarget(target);
   return <Card style={styles.card}>
     <Heading accessibilityRole="header">League target</Heading>
-    <TextInput accessibilityLabel="League target" style={inputStyle} value={target} editable={!update.isPending}
+    <TextInput accessibilityLabel="League target" style={multilineInputStyle} value={target} editable={!update.isPending}
       multiline onChangeText={value => { update.reset(); setDraft(value); }} />
     {!valid && <Body accessibilityLiveRegion="polite">Enter a target of up to 300 characters.</Body>}
     {update.error && <Body accessibilityRole="alert" color={brand.deepCoral}>{update.error.message}</Body>}

@@ -18,8 +18,20 @@
           "text": { "type": "string", "maxLength": 10000, "maxGraphemes": 1000 },
           "links": { "type": "array", "maxLength": 10, "items": { "type": "string", "format": "uri" } },
           "images": { "type": "array", "maxLength": 4, "items": { "type": "blob", "accept": ["image/*"], "maxSize": 5000000 } },
+          "progress": { "type": "ref", "ref": "#weeklyProgress" },
           "createdAt": { "type": "string", "format": "datetime" }
         }
+      }
+    },
+    "weeklyProgress": {
+      "type": "object",
+      "required": ["mode"],
+      "properties": {
+        "mode": { "type": "string", "enum": ["once", "days"] },
+        "completed": { "type": "boolean" },
+        "weekEnding": { "type": "string", "maxLength": 10 },
+        "completedDays": { "type": "array", "maxLength": 7, "items": { "type": "integer", "minimum": 0, "maximum": 6 } },
+        "targetDays": { "type": "integer", "minimum": 1, "maximum": 7 }
       }
     },
     "goalRef": {

@@ -95,6 +95,7 @@ export async function goalHistory(db: Db, id: string): Promise<C.Goal[]> {
 // ---------- check-ins ----------
 
 export interface NewCheckin {
+  progress?: C.WeeklyProgress;
   id: string;
   uri: string;
   authorDid: string;
@@ -114,10 +115,10 @@ export async function putCheckin(db: Db, c: NewCheckin): Promise<void> {
   try {
     await run(
       db,
-      `INSERT INTO checkins_index (id, uri, author_did, period, league_id, round, goal_id, mood, text, links, images, created_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      `INSERT INTO checkins_index (id, uri, author_did, period, league_id, round, goal_id, mood, text, links, images, created_at, progress_json)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       c.id, c.uri, c.authorDid, c.period, nullable(c.leagueId), nullable(c.round), c.goalId, nullable(c.mood), c.text,
-      JSON.stringify(c.links ?? []), JSON.stringify(c.images ?? []), c.createdAt ?? new Date().toISOString(),
+      JSON.stringify(c.links ?? []), JSON.stringify(c.images ?? []), c.createdAt ?? new Date().toISOString(), c.progress ? JSON.stringify(c.progress) : null,
     );
   } catch (e) {
     mapDbError(e, 'You already checked in for this round.');

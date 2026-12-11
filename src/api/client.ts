@@ -28,6 +28,7 @@ function checkinBody(input: WeeklyCheckinInput): FormData | (C.WeeklyCheckinFiel
   form.append('goalId', fields.goalId);
   form.append('mood', fields.mood);
   form.append('text', fields.text);
+  if (fields.progress) form.append('progress', JSON.stringify(fields.progress));
   for (const link of fields.links ?? []) form.append('links', link);
   // React Native's FormData takes { uri, name, type } for files.
   for (const img of images) {
@@ -70,6 +71,8 @@ const q = (params: Record<string, string | undefined>) => {
 /** One typed function per route in contract.ts. */
 export const api = {
   searchGroups: (q: string) => request<C.PublicGroup[]>('GET', '/groups/search?q=' + encodeURIComponent(q)),
+  upcomingGroupLeagues: () => request<C.UpcomingGroupLeaguesResponse>('GET', '/me/groups/upcoming-leagues'),
+  publicGroup: (did: string) => request<C.PublicGroupDetail>('GET', '/groups/' + encodeURIComponent(did)),
   // auth
   login: (b: C.LoginRequest) => request<C.LoginResponse>('POST', '/auth/login', b, { auth: false }),
   logout: () => request<void>('POST', '/auth/logout'),

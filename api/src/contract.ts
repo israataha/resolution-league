@@ -151,6 +151,16 @@ export interface OpenLeague {
 }
 export type ListOpenLeaguesResponse = OpenLeague[];
 
+export interface PublicGroupDetail {
+  group: PublicGroup;
+  upcomingLeagues: (OpenLeague & { joined: boolean })[];
+}
+
+export interface UpcomingGroupLeaguesResponse {
+  configured: boolean;
+  groups: { did: string; name: string; leagues: OpenLeague[] }[];
+}
+
 /** GET /leagues/:id  (League page) */
 export interface LeagueMember {
   actor: Actor;
@@ -195,6 +205,8 @@ export interface JoinResponse {
 
 /** POST /leagues  (stretch: create a league) */
 export interface CreateLeagueRequest {
+  /** An existing group to list this open league under. */
+  groupDid?: string;
   name: string;
   description: string;
   icon?: string;
@@ -310,7 +322,12 @@ export interface GoalDetailResponse {
 
 // ---------- check-ins ----------
 
+export type WeeklyProgress =
+  | { mode: 'once'; completed: boolean }
+  | { mode: 'days'; weekEnding: string; completedDays: number[]; targetDays: number };
+
 export interface Checkin {
+  progress?: WeeklyProgress;
   id: string;
   uri: string;
   author: Actor;
@@ -338,6 +355,7 @@ export interface Checkin {
  * -> Checkin
  */
 export interface WeeklyCheckinFields {
+  progress?: WeeklyProgress;
   goalId: string;
   mood: Mood;
   text: string;
@@ -350,6 +368,7 @@ export interface WeeklyCheckinFields {
  * -> Checkin
  */
 export interface PrivateCheckinFields {
+  progress?: WeeklyProgress;
   period: 'weekly' | 'monthly' | 'quarterly';
   goalId: string;
   mood?: Mood;
