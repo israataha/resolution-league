@@ -7,13 +7,15 @@ import { useState } from 'react';
 import { Image, Pressable, StyleSheet, TextInput, View } from 'react-native';
 
 import { ApiRequestError, type LocalImage } from '@/api/client';
-import type { Mood } from '@/api/contract';
+import type { Mood, WeeklyProgress } from '@/api/contract';
 import { useCheckin, useLeague, useRound } from '@/api/hooks';
 import { Icon, type IconName } from '@/components/icons/Icon';
 import { IconTile, leagueIconName } from '@/components/ui/LeagueIcon';
 import { Button, Card, inputStyle } from '@/components/ui/primitives';
 import { EmptyState, ErrorState, LoadingState, Screen, ScreenHeader } from '@/components/ui/Screen';
 import { Body, Heading, Label } from '@/components/ui/Text';
+import { WeeklyProgressInput } from '@/components/WeeklyProgress';
+import { checkinWeekEnding, initialWeeklyProgress } from '@/lib/weeklyProgress';
 import { brand } from '@/theme/brand';
 
 const moods: { value: Mood; label: string; icon: IconName }[] = [
@@ -32,6 +34,7 @@ export default function CheckInScreen() {
   const details = useRound(id, round);
   const checkin = useCheckin();
   const celebrate = useCheckinFeedback();
+  const [progressDraft, setProgress] = useState<WeeklyProgress>();
   const [mood, setMood] = useState<Mood | null>(null);
   const [link, setLink] = useState('');
   const [text, setText] = useState('');
@@ -82,7 +85,10 @@ export default function CheckInScreen() {
   }
 
   const linkOk = !link.trim() || looksLikeUrl(link);
-  const ready = !!mood && linkOk && (text.trim() || photos.length || link.trim());
+  const weekEnding = checkinWeekEnding(new Date(details.data.checkinDueAt));
+  const progress = progressDraft ?? initialWeeklyProgress(weekEnding, goal.text, goal.parent?.text, league.data.sharedGoal);
+  const progressInput = <WeeklyProgressInput value={progress} weekEnding={weekEnding} onChange={setProgress} />;
+  const ready = !!mood && linkOk;
 
   function submit() {
     if (!mood || !goal) return;
@@ -91,7 +97,7 @@ export default function CheckInScreen() {
       {
         leagueId: id,
         n: round,
-        input: { goalId: goal.id, mood, text: text.trim(), links: link.trim() ? [link.trim()] : [], images: photos },
+        input: { goalId: goal.id, mood, text: text.trim(), links: link.trim() ? [link.trim()] : [], images: photos, progress },
       },
       {
         onSuccess: () => { celebrate(); if (router.canGoBack()) router.back(); else router.replace(`/league/${id}/round/${round}`); },
@@ -103,7 +109,7 @@ export default function CheckInScreen() {
   if (desktop) return (
     <WebCheckIn league={league.data} round={details.data} mood={mood} setMood={setMood} link={link} setLink={setLink}
       text={text} setText={setText} photos={photos} setPhotos={setPhotos} error={error}
-      busy={checkin.isPending} ready={!!ready} submit={submit} />
+      progressInput={progressInput} busy={checkin.isPending} ready={!!ready} submit={submit} />
   );
 
   return (
@@ -132,6 +138,7 @@ export default function CheckInScreen() {
         </View>
       </Card>
 
+      {progressInput}
       <Heading size={20} accessibilityRole="header" style={{ marginTop: 6 }}>
         How did it go this week?
       </Heading>
@@ -154,7 +161,7 @@ export default function CheckInScreen() {
         })}
       </View>
 
-      <Label style={{ marginTop: 6 }}>I did it, here&apos;s the proof</Label>
+      <Label style={{ marginTop: 6 }}>Proof (optional)</Label>
       <View style={styles.photos}>
         {photos.map((p) => (
           <Pressable

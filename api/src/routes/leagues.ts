@@ -1,4 +1,4 @@
-import { OFFICIAL_LEAGUE_CREATOR_DID } from '../league-policy';
+import { isValidDid } from '@atproto/syntax';
 import leagueSchema from '../../lexicons/com/resolutionleague/leagueInfo.json';
 import type { AppDeps } from '../app';
 import type * as C from '../contract';
@@ -77,7 +77,23 @@ export function leaguesRoutes(deps: AppDeps) {
       duration: choice(b.duration, ['month', 'quarter', 'annual'] as const, 'duration'), startsAt: new Date(startTime).toISOString(),
       mode: choice(b.mode, ['theme', 'ownGoals'] as const, 'mode'), visibility: choice(b.visibility, ['open', 'inviteOnly'] as const, 'visibility'), themeId: b.themeId === undefined ? undefined : recordText(b.themeId, 'themeId', fields.themeId),
     };
-    if (request.visibility === 'open' && did !== OFFICIAL_LEAGUE_CREATOR_DID) fail(403, 'forbidden', 'Only the official league creator can create open leagues.');
+    if (b.groupDid !== undefined) {
+      if (typeof b.groupDid !== 'string' || !isValidDid(b.groupDid) || request.visibility !== 'open') {
+        fail(400, 'invalid_request', 'Only open leagues can be listed on a group page.');
+      }
+      const groupDid = b.groupDid;
+      let group;
+      let memberships;
+      try {
+        if (!deps.getPublicGroup || !deps.listMemberGroups) throw new Error('Missing group host.');
+        [group, memberships] = await Promise.all([deps.getPublicGroup(groupDid), deps.listMemberGroups(did)]);
+      } catch {
+        return c.json({ error: 'group_directory_unavailable', message: 'Could not verify your group membership. Sign in again and retry.' }, 503);
+      }
+      if (!group) fail(404, 'not_found', 'Group not found.');
+      if (!memberships.some(membership => membership.did === groupDid)) fail(403, 'forbidden', 'Join the group before listing a league there.');
+      request.groupDid = groupDid;
+    }
     if (startTime + R.roundCountFor[request.duration] * R.WEEK <= deps.now()) fail(400, 'invalid_request', 'The league must not already be finished.');
     const preset = request.mode === 'theme' ? themes.find(t => t.id === request.themeId) : undefined;
     if (request.mode === 'theme' && !preset) fail(400, 'invalid_request', 'themeId must be one of GET /themes.');
@@ -196,7 +212,7 @@ export function leaguesRoutes(deps: AppDeps) {
   });
   app.post('/leagues/:id/join', async c => {
     const l = await league(deps, c.req.param('id'));
-    if (l.visibility !== 'open' || l.admin_did !== OFFICIAL_LEAGUE_CREATOR_DID) fail(403, 'forbidden', 'An invite is required to join this league.');
+    if (l.visibility !== 'open') fail(403, 'forbidden', 'An invite is required to join this league.');
     return c.json<C.JoinResponse>(await join(deps, l, c.get('did')));
   });
   app.post('/leagues/:id/invites', async c => {

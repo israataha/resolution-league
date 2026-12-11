@@ -244,6 +244,7 @@ export const goals: MockGoal[] = [
 // ---------- check-ins ----------
 
 export interface MockCheckin {
+  progress?: import('../contract').WeeklyProgress;
   id: string;
   author: string;
   leagueId?: string;

@@ -1,4 +1,3 @@
-import { OFFICIAL_LEAGUE_CREATOR_DID } from '../league-policy';
 // League index and membership.
 
 import type * as C from '../contract';
@@ -11,6 +10,7 @@ const WEEK = 7 * 24 * 60 * 60 * 1000;
 
 export interface NewLeague {
   schedules?: CustomSchedule[];
+  groupDid?: string;
   id: string;
   uri: string;
   name: string;
@@ -44,6 +44,9 @@ export async function insertLeague(db: Db, l: NewLeague): Promise<void> {
       ),
       stmt(db, `INSERT INTO league_members (league_id, did, membership_uri, joined_at) VALUES (?, ?, ?, ?)`, l.id, l.adminDid, l.membershipUri, createdAt),
     ];
+    if (l.groupDid) {
+      writes.push(stmt(db, 'INSERT INTO league_groups (league_id, group_did) VALUES (?, ?)', l.id, l.groupDid));
+    }
     if (l.schedules?.length) {
       const deadlines = l.schedules.map(schedule => ({
         checkin: new Date(schedule.checkinDueAt).toISOString(),
@@ -84,14 +87,27 @@ export function listOpenLeagues(db: Db, o: OpenLeagueQuery = {}) {
   return all<LeagueRow>(
     db,
     `SELECT l.* FROM leagues l
-     WHERE l.visibility = 'open' AND l.admin_did = ?6
+     WHERE l.visibility = 'open'
        AND (?1 IS NULL OR l.duration = ?1)
        AND (?2 IS NULL OR l.name LIKE ?2 ESCAPE '\\' OR l.description LIKE ?2 ESCAPE '\\' OR l.theme_name LIKE ?2 ESCAPE '\\')
        AND (?3 IS NULL OR l.ends_at > ?3)
        AND (?4 IS NULL OR NOT EXISTS (SELECT 1 FROM league_members m WHERE m.league_id = l.id AND m.did = ?4))
      ORDER BY l.starts_at, l.name
      LIMIT ?5`,
-    nullable(o.duration), like, nullable(o.endsAfter), nullable(o.excludeMemberDid), Math.min(o.limit ?? 50, 200), OFFICIAL_LEAGUE_CREATOR_DID,
+    nullable(o.duration), like, nullable(o.endsAfter), nullable(o.excludeMemberDid), Math.min(o.limit ?? 50, 200),
+  );
+}
+
+export function listUpcomingGroupLeagues(db: Db, groupDids: string[], viewerDid: string, now: string, excludeJoined = false) {
+  if (!groupDids.length) return Promise.resolve([]);
+  return all<LeagueRow & { group_did: string; joined: 0 | 1 }>(db,
+    `SELECT l.*, g.group_did, EXISTS (SELECT 1 FROM league_members m WHERE m.league_id = l.id AND m.did = ?1) AS joined
+     FROM league_groups g JOIN leagues l ON l.id = g.league_id
+     WHERE g.group_did IN (SELECT value FROM json_each(?2))
+       AND l.visibility = 'open' AND l.starts_at > ?3
+       AND (?4 = 0 OR NOT EXISTS (SELECT 1 FROM league_members m WHERE m.league_id = l.id AND m.did = ?1))
+     ORDER BY l.starts_at, l.name LIMIT 50`,
+    viewerDid, JSON.stringify(groupDids), now, Number(excludeJoined),
   );
 }
 

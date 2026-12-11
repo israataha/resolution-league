@@ -4,7 +4,7 @@
 import { JoseKey } from '@atproto/jwk-jose';
 import type { Hono } from 'hono';
 import { buildApp } from './app';
-import { configuredGroupHost, discoveryScope, memberGroups, searchPublicGroups } from './group-directory';
+import { configuredGroupHost, discoveryScope, getPublicGroup, memberGroups, searchPublicGroups } from './group-directory';
 import { createAtproto, SCOPE } from './auth/atproto';
 import { appOrigin, authRedirectUris } from './auth/config';
 import { PENDING_TTL, SESSION_TTL, type AppSession } from './auth/routes';
@@ -55,7 +55,7 @@ async function build(env: Env): Promise<Hono> {
   const atproto = createAtproto(origin, { key, stores, scope: host ? SCOPE + ' ' + discoveryScope(host) : SCOPE });
   return buildApp({
     origin,
-    ...(host && { searchGroups: (q: string) => searchPublicGroups(host, q), listMemberGroups: async (did: string) => memberGroups(host, did, await atproto.restore(did)) }),
+    ...(host && { getPublicGroup: (did: string) => getPublicGroup(host, did), searchGroups: (q: string) => searchPublicGroups(host, q), listMemberGroups: async (did: string) => memberGroups(host, did, await atproto.restore(did)) }),
     redirectUris: authRedirectUris(env.AUTH_REDIRECT_URIS),
     atproto,
     sessions: stores<AppSession>('sessions', SESSION_TTL),

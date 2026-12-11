@@ -1,3 +1,4 @@
+import { readWeeklyProgress } from '../weekly-progress';
 // Row shapes (snake_case, as stored) and mappers to and from the contract types.
 
 import type * as C from '../contract';
@@ -166,6 +167,7 @@ export function toGoal(r: GoalJoinedRow): C.Goal {
 // ---------- check-ins ----------
 
 export interface CheckinRow {
+  progress_json: string | null;
   id: string;
   uri: string;
   author_did: string;
@@ -197,6 +199,7 @@ const jsonList = (s: string): string[] => {
 };
 
 export function toCheckin(r: CheckinJoinedRow, viewerDid: string): C.Checkin {
+  const progress = readWeeklyProgress(r.progress_json);
   return {
     id: r.id,
     uri: r.uri,
@@ -210,6 +213,7 @@ export function toCheckin(r: CheckinJoinedRow, viewerDid: string): C.Checkin {
     links: jsonList(r.links),
     images: jsonList(r.images),
     createdAt: r.created_at,
+    ...(progress && { progress }),
     isMine: r.author_did === viewerDid,
   };
 }

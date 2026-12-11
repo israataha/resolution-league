@@ -151,7 +151,9 @@ expect('creator sees chosen icon on Home', feed.some((l: any) => l.id === joined
 const createdCode = new URL(cl.json.inviteUrl).pathname.split('/').pop();
 const newPreview = await call('GET', `/invites/${createdCode}`, undefined, {});
 expect('public preview shows the chosen icon', newPreview.json.league.icon === 'reading' && newPreview.json.league.visibility === 'inviteOnly');
-expect('regular account cannot create an open league', (await call('POST', '/leagues', { ...createLeague, visibility: 'open' }, brittany)).status === 403);
+const openByRegular = await call('POST', '/leagues', { ...createLeague, visibility: 'open' }, brittany);
+expect('regular account can create an open league', openByRegular.status === 201);
+expect('another account can join the open league', (await call('POST', `/leagues/${openByRegular.json.id}/join`, undefined, israa)).status === 200);
 expect('new private league excluded from discovery', !(await getAs(israa, '/leagues/open')).some((l: any) => l.id === joinedId));
 expect('private league rejects direct join', (await call('POST', `/leagues/${joinedId}/join`, undefined, israa)).status === 403);
 expect('a second demo account joins with the generated invite', (await call('POST', `/invites/${createdCode}/join`, undefined, israa)).json.leagueId === joinedId);

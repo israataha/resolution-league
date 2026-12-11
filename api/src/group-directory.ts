@@ -73,13 +73,43 @@ async function publicProfiles(ids: string[], request: typeof fetch, signal: Abor
   return profiles;
 }
 
-export async function searchPublicGroups(host: GroupHost, query: string, request = fetch): Promise<PublicGroup[]> {
+function groupRpc(host: GroupHost, request: typeof fetch) {
   const signal = AbortSignal.timeout(8000);
-  const rpc = (method: string, params: Record<string, string>) => {
+  return (method: string, params: Record<string, string>) => {
     const url = new URL('/xrpc/' + method, host.origin);
     url.search = new URLSearchParams(params).toString();
     return request(url, { redirect: 'error', signal });
   };
+}
+
+async function verifyGroup(host: GroupHost, did: string, rpc: ReturnType<typeof groupRpc>): Promise<PublicGroup | undefined> {
+  const reply = await rpc('org.atgrp.internal.getGroup', { group: did });
+  const body = await reply.json() as { error?: string; group?: { did: string; handle: string; deactivated?: boolean } };
+  if (!reply.ok) {
+    if (reply.status < 500 && ['GroupNotFound', 'RepoDeactivated'].includes(body.error ?? '')) return;
+    throw new Error('Could not verify group.');
+  }
+  const group = body.group;
+  if (group?.did === did && isValidHandle(group.handle) && !group.deactivated) {
+    return { did, handle: group.handle, url: new URL('/g/' + group.handle, host.origin).href };
+  }
+}
+
+function enrichGroup(group: PublicGroup, profile?: GroupProfile): PublicGroup {
+  const displayName = typeof profile?.displayName === 'string' ? profile.displayName.trim().slice(0, 160) : '';
+  const avatar = typeof profile?.avatar === 'string' && profile.avatar.startsWith('https://cdn.bsky.app/') ? profile.avatar : undefined;
+  return { ...group, ...(displayName && { displayName }), ...(avatar && { avatar }) };
+}
+
+export async function getPublicGroup(host: GroupHost, did: string, request = fetch) {
+  const group = await verifyGroup(host, did, groupRpc(host, request));
+  if (!group) return;
+  const profiles = await publicProfiles([did], request, AbortSignal.timeout(3000));
+  return enrichGroup(group, profiles.get(did));
+}
+
+export async function searchPublicGroups(host: GroupHost, query: string, request = fetch): Promise<PublicGroup[]> {
+  const rpc = groupRpc(host, request);
   const limit = query ? 12 : 6;
   const repoLimit = query ? 100 : limit;
   const hostedProfiles = async () => {
@@ -109,24 +139,8 @@ export async function searchPublicGroups(host: GroupHost, query: string, request
       (typeof profile.displayName === 'string' && profile.displayName.toLowerCase().includes(term)));
   }) : hosted.ids;
   const ids = [...new Set([...hostedMatches, ...actors])].slice(0, limit);
-  const matches = await Promise.all(ids.map(async did => {
-    const reply = await rpc('org.atgrp.internal.getGroup', { group: did });
-    const body = await reply.json() as { error?: string; group?: { did: string; handle: string; deactivated?: boolean } };
-    if (!reply.ok) {
-      if (reply.status < 500 && ['GroupNotFound', 'RepoDeactivated'].includes(body.error ?? '')) return;
-      throw new Error('Could not verify group.');
-    }
-    const group = body.group;
-    if (group?.did === did && isValidHandle(group.handle) && !group.deactivated) {
-      return { did, handle: group.handle, url: new URL('/g/' + group.handle, host.origin).href };
-    }
-  }));
+  const matches = await Promise.all(ids.map(did => verifyGroup(host, did, rpc)));
   const groups = matches.filter(group => group !== undefined);
   const extraProfiles = await publicProfiles(groups.filter(group => !hosted.profiles.has(group.did)).map(group => group.did), request, AbortSignal.timeout(3000));
-  return groups.map(group => {
-    const profile = hosted.profiles.get(group.did) ?? extraProfiles.get(group.did);
-    const displayName = typeof profile?.displayName === 'string' ? profile.displayName.trim().slice(0, 160) : '';
-    const avatar = typeof profile?.avatar === 'string' && profile.avatar.startsWith('https://cdn.bsky.app/') ? profile.avatar : undefined;
-    return { ...group, ...(displayName && { displayName }), ...(avatar && { avatar }) };
-  });
+  return groups.map(group => enrichGroup(group, hosted.profiles.get(group.did) ?? extraProfiles.get(group.did)));
 }

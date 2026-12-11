@@ -59,6 +59,7 @@ export interface GoalRecord {
 }
 
 export interface CheckinRecord {
+  progress?: import('../contract').WeeklyProgress;
   $type: typeof COLLECTIONS.checkin;
   period: 'weekly' | 'monthly' | 'quarterly';
   league?: SpaceRefString;

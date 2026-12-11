@@ -1,5 +1,5 @@
 import { Link } from 'expo-router';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 
 import type { LocalImage } from '@/api/client';
 import type { LeagueDetail, Mood, RoundDetail } from '@/api/contract';
@@ -24,12 +24,13 @@ type Props = {
   photos: LocalImage[];
   setPhotos: (photos: LocalImage[]) => void;
   error: string | null;
+  progressInput: ReactNode;
   busy: boolean;
   ready: boolean;
   submit: () => void;
 };
 
-export function WebCheckIn({ league, round, mood, setMood, link, setLink, text, setText, photos, setPhotos, error, busy, ready, submit }: Props) {
+export function WebCheckIn({ league, round, mood, setMood, link, setLink, text, setText, photos, setPhotos, error, progressInput, busy, ready, submit }: Props) {
   const picker = useRef<HTMLInputElement>(null);
   const urls = useRef(new Set<string>());
   const [fileError, setFileError] = useState('');
@@ -60,11 +61,12 @@ export function WebCheckIn({ league, round, mood, setMood, link, setLink, text, 
     <div className="rl-checkin-columns">
       <form className="rl-panel rl-proof" onSubmit={event => { event.preventDefault(); if (ready && !busy) submit(); }}>
         <div className="rl-goal-summary"><Icon name="goals-active" size={46} /><div><h2>{goal.text}</h2>{goal.parent && <span>Part of: {goal.parent.text}</span>}</div></div>
+        {progressInput}
         <fieldset><legend>How did it go this week?</legend><div className="rl-moods">{moods.map(option =>
           <label key={option.value} className={mood === option.value ? 'selected' : ''}>
             <input type="radio" name="mood" checked={mood === option.value} onChange={() => setMood(option.value)} /><Icon name={option.icon} size={42} />{option.label}
           </label>)}</div></fieldset>
-        <fieldset><legend>I did it, here&apos;s the proof</legend><div className="rl-evidence">
+        <fieldset><legend>Proof (optional)</legend><div className="rl-evidence">
           <input type="file" ref={picker} hidden multiple accept="image/png,image/jpeg" onChange={event => { if (event.target.files) add(event.target.files); event.target.value = ''; }} />
           <button type="button" className="rl-drop" disabled={photos.length >= 4} onDragOver={event => event.preventDefault()} onDrop={event => { event.preventDefault(); add(event.dataTransfer.files); }} onClick={() => picker.current?.click()}>
             <Icon name="camera" size={30} />Drop a photo or click to upload<small>JPG or PNG</small>
